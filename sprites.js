@@ -1107,10 +1107,21 @@
 
     const walking = Math.abs(p.vx) > 8 && p.zone !== "LADDER";
     const climbing = p.zone === "LADDER" && Math.abs(p.vy) > 6;
-    const bob = walking ? Math.abs(Math.sin(t * 12)) * 3.5 : Math.sin(t * 2.8) * 1.2;
+    const interacting = p.interactTimer > 0;
+    const celebrating = p.anim === "VICTORY";
+    const interactEase = interacting ? Math.sin((p.interactTimer / 0.38) * Math.PI) : 0;
+
+    const bob = celebrating
+      ? Math.abs(Math.sin(t * 9)) * 9
+      : interacting
+        ? interactEase * 6
+        : walking
+          ? Math.abs(Math.sin(t * 12)) * 3.5
+          : Math.sin(t * 2.8) * 1.2;
     const legSwing = walking ? Math.sin(t * 12) * 6 : climbing ? Math.sin(t * 10) * 5 : 0;
     const armSwing = walking ? -Math.sin(t * 12) * 7 : climbing ? -Math.sin(t * 10) * 6 : 0;
-    const lean = walking ? 0.06 : 0;
+    const lean = celebrating ? 0 : walking ? 0.06 : climbing ? Math.sin(t * 10) * 0.045 : 0;
+    const blinking = !celebrating && !interacting && (t % 3.4) > 3.24;
 
     // Boundary bump glow when pressed against a wall or loft edge
     if (p.wallHit) {
@@ -1140,10 +1151,15 @@
     ctx.fill();
 
     // Back arm
+    const backArmRot = celebrating
+      ? -2.6 + Math.sin(t * 14) * 0.2
+      : climbing
+        ? -1.2 + armSwing * 0.08
+        : armSwing * 0.06;
     ctx.fillStyle = "#2b6160";
     ctx.save();
     ctx.translate(-3, -33 - bob);
-    ctx.rotate((climbing ? -0.9 : 0) + armSwing * 0.06);
+    ctx.rotate(backArmRot);
     roundedRect(ctx, -3, 0, 6, 15, 3);
     ctx.fill();
     ctx.restore();
@@ -1172,13 +1188,20 @@
     ctx.fillStyle = "#e3b44c";
     ctx.fillRect(1, -22 - bob, 5, 6);
 
-    // Front arm
+    // Front arm (reaches forward during INTERACT, raises high during VICTORY)
+    const frontArmRot = celebrating
+      ? -2.65 - Math.sin(t * 14) * 0.2
+      : interacting
+        ? -1.55 * interactEase
+        : climbing
+          ? -1.2 - armSwing * 0.08
+          : -armSwing * 0.06;
     ctx.fillStyle = "#3a7d7c";
     ctx.strokeStyle = "#193838";
     ctx.lineWidth = 1.2;
     ctx.save();
     ctx.translate(4, -33 - bob);
-    ctx.rotate((climbing ? -0.9 : 0) - armSwing * 0.06);
+    ctx.rotate(frontArmRot);
     roundedRect(ctx, -3, 0, 6, 15, 3);
     ctx.fill();
     ctx.stroke();
@@ -1189,7 +1212,12 @@
     ctx.fillRect(-10, -39 - bob, 20, 6);
     ctx.beginPath();
     ctx.moveTo(-9, -35 - bob);
-    ctx.quadraticCurveTo(-18 - (walking ? 5 : 0), -28 - bob, -20 - Math.sin(t * 8) * 2, -21 - bob);
+    ctx.quadraticCurveTo(
+      -18 - (walking ? 5 : 0),
+      -28 - bob - (celebrating ? 4 : 0),
+      -20 - Math.sin(t * (walking ? 12 : 8)) * (walking ? 3.5 : 2),
+      -21 - bob
+    );
     ctx.lineTo(-14, -22 - bob);
     ctx.closePath();
     ctx.fill();
@@ -1203,11 +1231,29 @@
     ctx.fill();
     ctx.stroke();
 
-    // Eyes
-    ctx.fillStyle = "#261a10";
-    ctx.beginPath();
-    ctx.arc(4, -50 - bob, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    // Eyes (with periodic idle blink!)
+    if (blinking) {
+      ctx.strokeStyle = "#261a10";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(2, -50 - bob);
+      ctx.lineTo(6.5, -50 - bob);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#261a10";
+      ctx.beginPath();
+      ctx.arc(4, -50 - bob, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brief sparkle ring on interact
+    if (interacting) {
+      ctx.strokeStyle = `rgba(247, 212, 108, ${interactEase * 0.85})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(16, -34 - bob, 6 + (1 - interactEase) * 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Adventurer Hat / Brass Cap
     ctx.fillStyle = "#5c3f26";
