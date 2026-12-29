@@ -22,6 +22,11 @@
 - Added full procedural animation state machine: `IDLE` (breathing + periodic eye blink), `WALK` (swaying arms/legs, forward lean, scarf flutter, footstep dust puffs), `CLIMB` (alternating high-reach rhythm + torso sway), `HOLD`, `INTERACT` (0.38s reach & sparkle ring), and `VICTORY` (celebratory jump & raised arms).
 - Synced every animation state live with the **HUD State Tracer**.
 
-## Phase 5 — UX, Testing & Release
+## Phase 5 — Collectible Objects (Completed)
+- Introduced five additional collectible world objects rendered procedurally on the canvas and in the inventory bar: **Brass Key**, **Climbing Rope**, **Clockwork Gear**, **Old Battery**, and **Smooth Stone**.
+- Expanded inventory bar to **9 slots** (`1`–`9` hotkeys or click-to-equip) while keeping all existing unexpected-context puzzles playable.
+- Players can approach any collectible and press **`E` / `Space` / Click** to collect it with the `INTERACT` arm-reach animation, sparkle burst, pickup audio, and live **HUD State Tracer** logging.
+
+## Phase 6 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
