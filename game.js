@@ -16,7 +16,7 @@
   const PLAYER_H = 62;
   const MOVE_SPEED = 235;
   const CLIMB_SPEED = 175;
-  const MAX_SLOTS = 6;
+  const MAX_SLOTS = 9;
 
   const ITEMS = {
     duck: {
@@ -39,6 +39,31 @@
       name: "Copper Coin",
       desc: "Solid conductive copper coin. Probably not meant for wiring.",
     },
+    key: {
+      id: "key",
+      name: "Brass Key",
+      desc: "Ornate attic key. Teeth look freshly oiled and suspiciously sharp.",
+    },
+    rope: {
+      id: "rope",
+      name: "Climbing Rope",
+      desc: "Sturdy hemp coil. Handy for tying, hauling, or dramatic escapes.",
+    },
+    gear: {
+      id: "gear",
+      name: "Clockwork Gear",
+      desc: "Precision brass cog. Fits snugly into ticking mechanisms.",
+    },
+    battery: {
+      id: "battery",
+      name: "Old Battery",
+      desc: "Heavy zinc cell. Still buzzes with a faint spark of charge.",
+    },
+    stone: {
+      id: "stone",
+      name: "Smooth Stone",
+      desc: "Weighted river stone. Great paperweight — or unlikely projectile.",
+    },
   };
 
   /** Interactive world hotspots with AABB bounding boxes */
@@ -53,6 +78,12 @@
     { id: "waxBox", label: "Waxed Box", floor: "LOFT", x: 374, y: 188, w: 76, h: 62, useWith: null },
     { id: "skylight", label: "Skylight Hatch", floor: "LOFT", x: 492, y: 66, w: 112, h: 182, useWith: null },
     { id: "fuseBox", label: "Blown Fuse Box", floor: "LOFT", x: 724, y: 152, w: 72, h: 96, useWith: "coin" },
+    // Phase 5 Collectible World Pickups
+    { id: "pickupKey", label: "Take Brass Key", floor: "GROUND", x: 196, y: 336, w: 52, h: 132, useWith: null },
+    { id: "pickupRope", label: "Take Climbing Rope", floor: "GROUND", x: 642, y: 422, w: 52, h: 48, useWith: null },
+    { id: "pickupGear", label: "Take Clockwork Gear", floor: "GROUND", x: 760, y: 422, w: 52, h: 48, useWith: null },
+    { id: "pickupBattery", label: "Take Old Battery", floor: "LOFT", x: 660, y: 202, w: 52, h: 48, useWith: null },
+    { id: "pickupStone", label: "Take Smooth Stone", floor: "LOFT", x: 158, y: 206, w: 52, h: 44, useWith: null },
   ];
 
   // Solid room boundary colliders (for collision visualization & clamping)
@@ -134,6 +165,11 @@
         iceTaken: false,
         forkTaken: false,
         coinTaken: false,
+        keyTaken: false,
+        ropeTaken: false,
+        gearTaken: false,
+        batteryTaken: false,
+        stoneTaken: false,
         steamPlugged: false,
         waxMelted: false,
         catAwake: false,
@@ -305,6 +341,11 @@
     const f = state.flags;
     if (h.id === "cat" && f.catAwake) return false;
     if (h.id === "floorHatch" && !f.catAwake) return false;
+    if (h.id === "pickupKey" && f.keyTaken) return false;
+    if (h.id === "pickupRope" && f.ropeTaken) return false;
+    if (h.id === "pickupGear" && f.gearTaken) return false;
+    if (h.id === "pickupBattery" && f.batteryTaken) return false;
+    if (h.id === "pickupStone" && f.stoneTaken) return false;
     return true;
   }
 
@@ -362,6 +403,26 @@
         "You toss the Copper Coin and catch it. It'd be great at completing a circuit...",
         "No coin slot here. Check the attic's electrical box!",
       ],
+      key: [
+        "This Brass Key turns neatly, just not in this lock.",
+        "No keyhole here! Keep it handy in your satchel.",
+      ],
+      rope: [
+        "You twirl the Climbing Rope like a lasso. Nothing to tie down here.",
+        "Sturdy rope, wrong spot!",
+      ],
+      gear: [
+        "The Clockwork Gear clinks lightly, waiting for a matching axle.",
+        "No empty gear shaft right here.",
+      ],
+      battery: [
+        "A faint spark jumps from the Old Battery — maybe save it for a gadget.",
+        "No battery compartment here.",
+      ],
+      stone: [
+        "Tap, tap. The Smooth Stone makes a satisfying thud, nothing more.",
+        "Heavy and reliable, just not useful right here.",
+      ],
     };
     const pool = lines[itemId] || ["That doesn't seem to fit here."];
     return pool[state.moves % pool.length];
@@ -374,6 +435,26 @@
     const eq = state.selectedItem;
     state.moves++;
     state.player.interactTimer = 0.38;
+
+    // Direct Phase 5 collectible pickups (Key, Rope, Gear, Battery, Stone)
+    const directPickups = {
+      pickupKey: { flag: "keyTaken", item: "key", x: 222, y: 360, color: "#f0c75e" },
+      pickupRope: { flag: "ropeTaken", item: "rope", x: 668, y: 452, color: "#d9a96c" },
+      pickupGear: { flag: "gearTaken", item: "gear", x: 786, y: 452, color: "#e3b454" },
+      pickupBattery: { flag: "batteryTaken", item: "battery", x: 686, y: 230, color: "#7ad4e6" },
+      pickupStone: { flag: "stoneTaken", item: "stone", x: 184, y: 234, color: "#b8c4cf" },
+    };
+    if (directPickups[hotspot.id]) {
+      const pk = directPickups[hotspot.id];
+      if (!f[pk.flag]) {
+        f[pk.flag] = true;
+        addItem(pk.item);
+        spawnBurst(pk.x, pk.y, pk.color, 16, 95);
+        showToast(`Collected ${ITEMS[pk.item].name}! ${ITEMS[pk.item].desc}`, "success", 3.6);
+        updateHud();
+      }
+      return;
+    }
 
     // Handle unexpected item uses first!
     if (hotspot.id === "steamPipe") {
