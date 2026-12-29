@@ -27,6 +27,11 @@
 - Expanded inventory bar to **9 slots** (`1`–`9` hotkeys or click-to-equip) while keeping all existing unexpected-context puzzles playable.
 - Players can approach any collectible and press **`E` / `Space` / Click** to collect it with the `INTERACT` arm-reach animation, sparkle burst, pickup audio, and live **HUD State Tracer** logging.
 
-## Phase 6 — UX, Testing & Release
+## Phase 6 — Inventory System (Completed)
+- Stores all collected objects cleanly in a 9-slot HUD inventory bar with a live `count / 9` indicator and bounce pop animation on newly picked-up slots.
+- Supports **select** (`1`–`9` or click slot), **deselect to empty hands** (click active slot again, `Esc` / `0`, or the `Hands` button), and **switch/cycle** (`Q` / `[` / `]`, or mouse wheel over the canvas/bar).
+- Live **HUD State Tracer** displays the equipped slot number and item ID (e.g., `[2] DUCK`).
+
+## Phase 7 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
