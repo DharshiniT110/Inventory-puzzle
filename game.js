@@ -144,6 +144,7 @@
   let particles = [];
   let dustMotes = initDustMotes();
   let lastPickedItem = null;
+  let ropeEffect = null; // { x1, y1, x2, y2, timer }
 
   function createInitialState() {
     return {
@@ -260,12 +261,18 @@
     }
   }
 
+  const TOTAL_PUZZLES = 8;
+
   function countSolved() {
     let n = 0;
     if (state.flags.steamPlugged) n++;
     if (state.flags.waxMelted) n++;
     if (state.flags.catAwake) n++;
     if (state.flags.powerRestored) n++;
+    if (state.flags.doorOpen) n++;
+    if (state.flags.machineFixed) n++;
+    if (state.flags.passageOpen) n++;
+    if (state.flags.switchOn) n++;
     return n;
   }
 
@@ -431,7 +438,7 @@
     if (h.id === "brokenMachine" && state.selectedItem === "gear" && !f.machineGear) return true;
     if (h.id === "brokenMachine" && state.selectedItem === "battery" && !f.machineBattery) return true;
     if (h.id === "blockedPassage" && state.selectedItem === "rope" && !f.passageOpen) return true;
-    if (h.id === "wallSwitch" && state.selectedItem === "stone" && !f.switchOn) return true;
+    if (h.id === "wallSwitch" && (state.selectedItem === "stone" || state.selectedItem === "rope") && !f.switchOn) return true;
     return false;
   }
 
@@ -783,12 +790,11 @@
         return;
       }
       if (eq === "rope") {
-        consumeItem("rope");
         f.passageOpen = true;
         window.AtticAudio.hatchOpen();
         spawnBurst(314, 432, "#d9a96c", 20, 110);
-        showToast("HEAVE! You lashed the Climbing Rope to the boards and cleared the passage!", "success", 3.8);
-        logTrace("INTERACT: rope -> blockedPassage", "good");
+        showToast("HEAVE! Barricade cleared — and you kept the Climbing Rope for distant levers!", "success", 4.0);
+        logTrace("SOLVED: rope -> blockedPassage (kept)", "good");
         updateHud();
         return;
       }
@@ -803,6 +809,28 @@
     }
 
     if (hotspot.id === "wallSwitch") {
+      if (eq === "rope") {
+        f.switchOn = !f.switchOn;
+        ropeEffect = {
+          x1: state.player.x + state.player.w / 2,
+          y1: state.player.y + 28,
+          x2: 466,
+          y2: 360,
+          timer: 0.48,
+        };
+        window.AtticAudio.hatchOpen();
+        spawnBurst(466, 360, f.switchOn ? "#ffe47a" : "#d9a96c", 22, 120);
+        showToast(
+          f.switchOn
+            ? "YOINK! You lassoed the distant lever with the Climbing Rope — string lights ON!"
+            : "YOINK! Rope pulled the lever back OFF!",
+          "success",
+          4.0
+        );
+        logTrace(`ROPE_PULL -> wallSwitch ${f.switchOn ? "ON" : "OFF"}`, "good");
+        updateHud();
+        return;
+      }
       if (eq === "stone" && !f.switchOn) {
         consumeItem("stone");
         f.switchOn = true;
@@ -850,7 +878,7 @@
     document.getElementById("win-time").textContent = formatTime(state.elapsed);
     document.getElementById("win-moves").textContent = String(state.moves);
     document.getElementById("win-hints").textContent = String(state.hintsUsed);
-    document.getElementById("win-solved").textContent = `${countSolved()} / 4`;
+    document.getElementById("win-solved").textContent = `${countSolved()} / ${TOTAL_PUZZLES}`;
     victoryOverlay.classList.remove("hidden");
     logTrace("VICTORY: Escaped Attic!", "good");
   }
@@ -876,7 +904,7 @@
   }
 
   function updateHud() {
-    hudProgressEl.textContent = `${countSolved()} / 4`;
+    hudProgressEl.textContent = `${countSolved()} / ${TOTAL_PUZZLES}`;
     hudMovesEl.textContent = String(state.moves);
     hudTimeEl.textContent = formatTime(state.elapsed);
 
@@ -935,6 +963,11 @@
     }
 
     if (clickedSpot) {
+      // Phase 8: Allow distant rope-pull on the wallSwitch from anywhere in the attic!
+      if (clickedSpot.id === "wallSwitch" && state.selectedItem === "rope") {
+        interactWith(clickedSpot);
+        return;
+      }
       // If already right next to it, interact immediately!
       if (state.activeHotspotId === clickedSpot.id) {
         interactWith(clickedSpot);
@@ -1308,6 +1341,30 @@
     // Player sprite
     window.AtticSprites.drawPlayer(ctx, state.player, state.selectedItem, t);
 
+    // Animated rope-lasso pull effect for distant lever interactions
+    if (ropeEffect && ropeEffect.timer > 0) {
+      const alpha = Math.min(1, ropeEffect.timer / 0.25);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#d9a96c";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(ropeEffect.x1, ropeEffect.y1);
+      ctx.quadraticCurveTo(
+        (ropeEffect.x1 + ropeEffect.x2) / 2,
+        Math.min(ropeEffect.y1, ropeEffect.y2) - 24 * (ropeEffect.timer / 0.48),
+        ropeEffect.x2,
+        ropeEffect.y2
+      );
+      ctx.stroke();
+      ctx.strokeStyle = "#f7d46c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ropeEffect.x2, ropeEffect.y2, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Particles
     for (const pt of particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1345,6 +1402,11 @@
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) speechToast.classList.add("hidden");
+    }
+
+    if (ropeEffect) {
+      ropeEffect.timer -= dt;
+      if (ropeEffect.timer <= 0) ropeEffect = null;
     }
 
     updateParticles(dt);
