@@ -106,6 +106,8 @@
   const titleOverlay = document.getElementById("title-overlay");
   const victoryOverlay = document.getElementById("victory-overlay");
   const speechToast = document.getElementById("speech-toast");
+  const solvedBanner = document.getElementById("solved-banner");
+  const solvedBannerText = document.getElementById("solved-banner-text");
   const invSlotsEl = document.getElementById("inventory-slots");
   const invCountEl = document.getElementById("inv-count");
   const btnDeselect = document.getElementById("btn-deselect");
@@ -145,6 +147,13 @@
   let dustMotes = initDustMotes();
   let lastPickedItem = null;
   let ropeEffect = null; // { x1, y1, x2, y2, timer }
+  let floatingTexts = [];
+  let shakeTimer = 0;
+  let shakeStrength = 0;
+  let flashAlpha = 0;
+  let bannerTimer = 0;
+  let prevSolvedCount = 0;
+  let lastInteractPos = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
 
   function createInitialState() {
     return {
@@ -259,6 +268,34 @@
         color,
       });
     }
+  }
+
+  function spawnFloatingText(x, y, text, color = "#ffe47a") {
+    floatingTexts.push({
+      x: Math.max(70, Math.min(CANVAS_W - 70, x)),
+      y: Math.max(40, y),
+      text,
+      color,
+      life: 1.45,
+      maxLife: 1.45,
+    });
+  }
+
+  function triggerShake(strength = 4, duration = 0.2) {
+    shakeStrength = Math.max(shakeStrength, strength);
+    shakeTimer = Math.max(shakeTimer, duration);
+  }
+
+  function showSolvedBanner(text) {
+    if (!solvedBanner || !solvedBannerText) return;
+    solvedBannerText.textContent = text;
+    solvedBanner.classList.remove("hidden");
+    // Restart CSS keyframe animation cleanly
+    void solvedBanner.offsetWidth;
+    solvedBanner.style.animation = "none";
+    void solvedBanner.offsetWidth;
+    solvedBanner.style.animation = "";
+    bannerTimer = 2.4;
   }
 
   const TOTAL_PUZZLES = 8;
@@ -378,6 +415,7 @@
       state.selectedItem = itemId; // auto-equip for snappy flow
       lastPickedItem = itemId;
       window.AtticAudio.pickup();
+      spawnFloatingText(state.player.x + state.player.w / 2, state.player.y - 10, `+ ${ITEMS[itemId].name.toUpperCase()}`, "#7ce8d8");
       logTrace(`PICKUP -> ${ITEMS[itemId].name}`, "good");
       renderInventory();
     }
@@ -492,6 +530,7 @@
     const eq = state.selectedItem;
     state.moves++;
     state.player.interactTimer = 0.38;
+    lastInteractPos = { x: hotspot.x + hotspot.w / 2, y: hotspot.y };
 
     // Direct Phase 5 collectible pickups (Key, Rope, Gear, Battery, Stone)
     const directPickups = {
@@ -886,8 +925,15 @@
   function resetGame(startImmediately = true) {
     state = createInitialState();
     particles = [];
+    floatingTexts = [];
+    ropeEffect = null;
+    shakeTimer = 0;
+    flashAlpha = 0;
+    prevSolvedCount = 0;
     toastTimer = 0;
+    bannerTimer = 0;
     speechToast.className = "speech-toast hidden";
+    if (solvedBanner) solvedBanner.classList.add("hidden");
     victoryOverlay.classList.add("hidden");
     if (startImmediately) {
       state.mode = "PLAYING";
@@ -904,9 +950,19 @@
   }
 
   function updateHud() {
-    hudProgressEl.textContent = `${countSolved()} / ${TOTAL_PUZZLES}`;
+    const solvedNow = countSolved();
+    hudProgressEl.textContent = `${solvedNow} / ${TOTAL_PUZZLES}`;
     hudMovesEl.textContent = String(state.moves);
     hudTimeEl.textContent = formatTime(state.elapsed);
+
+    // Phase 9: Celebrate every newly solved puzzle with banner, floating text, shake & flash!
+    if (state.mode === "PLAYING" && solvedNow > prevSolvedCount) {
+      showSolvedBanner(`PUZZLE SOLVED! • ${solvedNow} / ${TOTAL_PUZZLES}`);
+      spawnFloatingText(lastInteractPos.x, lastInteractPos.y - 6, "★ PUZZLE SOLVED!", "#ffe47a");
+      triggerShake(5, 0.24);
+      flashAlpha = 0.24;
+    }
+    prevSolvedCount = solvedNow;
 
     const p = state.player;
     tracePosEl.textContent = `(${Math.round(p.x)}, ${Math.round(p.y)})`;
@@ -1324,7 +1380,12 @@
   }
 
   function render(t) {
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    ctx.save();
+    if (shakeTimer > 0) {
+      const mag = shakeStrength * (shakeTimer / 0.24);
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+    ctx.clearRect(-12, -12, CANVAS_W + 24, CANVAS_H + 24);
     window.AtticSprites.drawAtticBackground(ctx, state, t);
     window.AtticSprites.drawProps(ctx, state, t, state.activeHotspotId);
 
@@ -1381,7 +1442,35 @@
       if (h) window.AtticSprites.drawHotspotBadge(ctx, h, state.selectedItem, canUseSelectedOn(h));
     }
 
+    // Phase 9: Animated in-world floating text popups ("★ PUZZLE SOLVED!", "+ KEY", etc.)
+    for (const ft of floatingTexts) {
+      const progress = 1 - ft.life / ft.maxLife;
+      const pop = progress < 0.16 ? 0.7 + (progress / 0.16) * 0.42 : Math.max(1, 1.12 - (progress - 0.16) * 0.25);
+      const alpha = progress > 0.7 ? (1 - progress) / 0.3 : 1;
+      ctx.save();
+      ctx.translate(ft.x, ft.y);
+      ctx.scale(pop, pop);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.font = "bold 14px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(18, 12, 8, 0.9)";
+      ctx.strokeText(ft.text, 0, 0);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, 0, 0);
+      ctx.restore();
+    }
+
     if (showHitboxes) renderHitboxes();
+
+    // Subtle celebratory golden flash pulse
+    if (flashAlpha > 0.005) {
+      ctx.fillStyle = `rgba(255, 224, 130, ${flashAlpha})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
+    ctx.restore();
   }
 
   function loop(now) {
@@ -1407,6 +1496,20 @@
     if (ropeEffect) {
       ropeEffect.timer -= dt;
       if (ropeEffect.timer <= 0) ropeEffect = null;
+    }
+
+    if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+    if (flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 0.9);
+    if (bannerTimer > 0) {
+      bannerTimer -= dt;
+      if (bannerTimer <= 0 && solvedBanner) solvedBanner.classList.add("hidden");
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
 
     updateParticles(dt);
