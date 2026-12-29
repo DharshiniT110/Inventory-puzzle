@@ -1,0 +1,1034 @@
+/**
+ * game.js — Single-screen 2D Inventory Puzzle Adventure Engine
+ * Core mechanism: use collected objects in unexpected environmental contexts.
+ */
+(function () {
+  "use strict";
+
+  const CANVAS_W = 960;
+  const CANVAS_H = 540;
+  const GROUND_Y = 468;
+  const LOFT_Y = 248;
+  const LADDER_X_MIN = 588;
+  const LADDER_X_MAX = 646;
+  const LADDER_CENTER_X = 617;
+  const PLAYER_W = 30;
+  const PLAYER_H = 62;
+  const MOVE_SPEED = 235;
+  const CLIMB_SPEED = 175;
+  const MAX_SLOTS = 6;
+
+  const ITEMS = {
+    duck: {
+      id: "duck",
+      name: "Rubber Duck",
+      desc: "Squeaky bath toy. Soft, squishy, surprisingly airtight.",
+    },
+    ice: {
+      id: "ice",
+      name: "Ice Block",
+      desc: "Crystal-clear block of ice. Curves light like a glass lens.",
+    },
+    fork: {
+      id: "fork",
+      name: "Dinner Fork",
+      desc: "Sturdy silver fork. Pings with a bright tone when flicked.",
+    },
+    coin: {
+      id: "coin",
+      name: "Copper Coin",
+      desc: "Solid conductive copper coin. Probably not meant for wiring.",
+    },
+  };
+
+  /** Interactive world hotspots with AABB bounding boxes */
+  const HOTSPOTS = [
+    { id: "bucket", label: "Leaky Bucket", floor: "GROUND", x: 74, y: 398, w: 72, h: 72, useWith: null },
+    { id: "coldCrate", label: "Cold Crate", floor: "GROUND", x: 196, y: 406, w: 86, h: 64, useWith: null },
+    { id: "cat", label: "Sleeping Cat", floor: "GROUND", x: 334, y: 416, w: 120, h: 54, useWith: null },
+    { id: "floorHatch", label: "Floor Hatch", floor: "GROUND", x: 344, y: 432, w: 98, h: 38, useWith: null },
+    { id: "chimeBell", label: "Chime Bell", floor: "GROUND", x: 484, y: 322, w: 76, h: 146, useWith: "fork" },
+    { id: "steamPipe", label: "Steam Pipe", floor: "GROUND", x: 668, y: 374, w: 82, h: 96, useWith: "duck" },
+    { id: "prismStand", label: "Sunbeam Stand", floor: "LOFT", x: 210, y: 174, w: 78, h: 76, useWith: "ice" },
+    { id: "waxBox", label: "Waxed Box", floor: "LOFT", x: 374, y: 188, w: 76, h: 62, useWith: null },
+    { id: "skylight", label: "Skylight Hatch", floor: "LOFT", x: 492, y: 66, w: 112, h: 182, useWith: null },
+    { id: "fuseBox", label: "Blown Fuse Box", floor: "LOFT", x: 724, y: 152, w: 72, h: 96, useWith: "coin" },
+  ];
+
+  // Solid room boundary colliders (for collision visualization & clamping)
+  const SOLID_COLLIDERS = [
+    { id: "LEFT_WALL", x: 0, y: 0, w: 28, h: CANVAS_H },
+    { id: "RIGHT_WALL", x: 932, y: 0, w: 28, h: CANVAS_H },
+    { id: "GROUND_FLOOR", x: 0, y: GROUND_Y, w: CANVAS_W, h: 72 },
+    { id: "LOFT_FLOOR", x: 150, y: LOFT_Y, w: 690, h: 22 },
+  ];
+
+  // DOM References
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+  const stageGrid = document.getElementById("stage-grid");
+  const titleOverlay = document.getElementById("title-overlay");
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const speechToast = document.getElementById("speech-toast");
+  const invSlotsEl = document.getElementById("inventory-slots");
+  const selectedDescEl = document.getElementById("selected-desc");
+  const targetHintEl = document.getElementById("target-hint");
+
+  const hudProgressEl = document.getElementById("hud-progress");
+  const hudMovesEl = document.getElementById("hud-moves");
+  const hudTimeEl = document.getElementById("hud-time");
+
+  const tracePosEl = document.getElementById("trace-pos");
+  const traceZoneEl = document.getElementById("trace-zone");
+  const traceAnimEl = document.getElementById("trace-anim");
+  const traceCollisionEl = document.getElementById("trace-collision");
+  const traceEquippedEl = document.getElementById("trace-equipped");
+  const traceFpsEl = document.getElementById("trace-fps");
+  const traceLogEl = document.getElementById("trace-log");
+  const flagPills = Array.from(document.querySelectorAll(".flag-pill"));
+
+  const btnPlay = document.getElementById("btn-play");
+  const btnReplay = document.getElementById("btn-replay");
+  const btnHint = document.getElementById("btn-hint");
+  const btnHitboxes = document.getElementById("btn-hitboxes");
+  const btnTracer = document.getElementById("btn-tracer");
+  const btnSound = document.getElementById("btn-sound");
+  const btnReset = document.getElementById("btn-reset");
+
+  // Mutable state
+  let state = createInitialState();
+  let keys = {};
+  let toastTimer = 0;
+  let stepCooldown = 0;
+  let lastTime = 0;
+  let fpsSamples = [];
+  let showHitboxes = false;
+  let particles = [];
+  let dustMotes = initDustMotes();
+
+  function createInitialState() {
+    return {
+      mode: "TITLE", // TITLE | PLAYING | VICTORY
+      elapsed: 0,
+      moves: 0,
+      hintsUsed: 0,
+      player: {
+        x: 138,
+        y: GROUND_Y - PLAYER_H,
+        w: PLAYER_W,
+        h: PLAYER_H,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        zone: "GROUND_FLOOR",
+        anim: "IDLE",
+      },
+      walkTarget: null, // { x, floor, hotspotId }
+      inventory: [],
+      selectedItem: null,
+      activeHotspotId: null,
+      flags: {
+        duckTaken: false,
+        iceTaken: false,
+        forkTaken: false,
+        coinTaken: false,
+        steamPlugged: false,
+        waxMelted: false,
+        catAwake: false,
+        coinFound: false,
+        powerRestored: false,
+        skylightOpen: false,
+      },
+      logs: [],
+    };
+  }
+
+  function initDustMotes() {
+    const arr = [];
+    for (let i = 0; i < 28; i++) {
+      arr.push({
+        x: Math.random() * CANVAS_W,
+        y: Math.random() * (GROUND_Y - 30),
+        r: 1 + Math.random() * 1.6,
+        vx: -4 + Math.random() * 8,
+        vy: -5 + Math.random() * 10,
+        a: 0.15 + Math.random() * 0.35,
+      });
+    }
+    return arr;
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  function logTrace(msg, kind = "") {
+    const ts = formatTime(state.elapsed);
+    state.logs.unshift({ ts, msg, kind });
+    if (state.logs.length > 26) state.logs.pop();
+    renderTraceLog();
+  }
+
+  function renderTraceLog() {
+    traceLogEl.innerHTML = "";
+    for (const entry of state.logs) {
+      const li = document.createElement("li");
+      if (entry.kind) li.className = entry.kind;
+      const t = document.createElement("time");
+      t.textContent = entry.ts;
+      li.appendChild(t);
+      li.appendChild(document.createTextNode(entry.msg));
+      traceLogEl.appendChild(li);
+    }
+  }
+
+  function showToast(text, kind = "", duration = 3.2) {
+    speechToast.textContent = text;
+    speechToast.className = `speech-toast ${kind}`.trim();
+    toastTimer = duration;
+  }
+
+  function spawnBurst(cx, cy, color, count, speed = 90) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * (0.35 + Math.random() * 0.85);
+      particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 25,
+        life: 0.45 + Math.random() * 0.55,
+        maxLife: 1,
+        r: 2 + Math.random() * 3.5,
+        color,
+      });
+    }
+  }
+
+  function countSolved() {
+    let n = 0;
+    if (state.flags.steamPlugged) n++;
+    if (state.flags.waxMelted) n++;
+    if (state.flags.catAwake) n++;
+    if (state.flags.powerRestored) n++;
+    return n;
+  }
+
+  /** Render inventory bar slots with crisp mini-canvas icons */
+  function renderInventory() {
+    invSlotsEl.innerHTML = "";
+    for (let i = 0; i < MAX_SLOTS; i++) {
+      const itemId = state.inventory[i];
+      const slot = document.createElement("button");
+      slot.type = "button";
+      slot.className = "inv-slot";
+      slot.setAttribute("role", "listitem");
+
+      const keyTag = document.createElement("span");
+      keyTag.className = "slot-key";
+      keyTag.textContent = String(i + 1);
+      slot.appendChild(keyTag);
+
+      if (itemId && ITEMS[itemId]) {
+        const item = ITEMS[itemId];
+        slot.classList.add("filled");
+        if (state.selectedItem === itemId) slot.classList.add("selected");
+        slot.title = `${item.name}: ${item.desc}`;
+
+        const mini = document.createElement("canvas");
+        mini.width = 48;
+        mini.height = 40;
+        const mctx = mini.getContext("2d");
+        window.AtticSprites.drawItemIcon(mctx, itemId, 24, 21, 1.05);
+        slot.appendChild(mini);
+
+        const nm = document.createElement("span");
+        nm.className = "slot-name";
+        nm.textContent = item.name.split(" ").pop();
+        slot.appendChild(nm);
+
+        slot.addEventListener("click", () => selectItem(itemId));
+      } else {
+        slot.disabled = true;
+      }
+
+      invSlotsEl.appendChild(slot);
+    }
+
+    if (state.selectedItem && ITEMS[state.selectedItem]) {
+      selectedDescEl.textContent = `${ITEMS[state.selectedItem].name} — ${ITEMS[state.selectedItem].desc}`;
+    } else {
+      selectedDescEl.textContent = state.inventory.length
+        ? "Click an item or press 1–6 to equip"
+        : "Collect curios from around the attic";
+    }
+  }
+
+  function selectItem(itemId) {
+    if (state.mode !== "PLAYING") return;
+    if (!state.inventory.includes(itemId)) return;
+    window.AtticAudio.unlock();
+    if (state.selectedItem === itemId) {
+      state.selectedItem = null;
+      logTrace("EQUIP -> HANDS", "info");
+    } else {
+      state.selectedItem = itemId;
+      window.AtticAudio.equip();
+      logTrace(`EQUIP -> ${itemId.toUpperCase()}`, "info");
+    }
+    renderInventory();
+    updateHud();
+  }
+
+  function addItem(itemId) {
+    if (!state.inventory.includes(itemId)) {
+      state.inventory.push(itemId);
+      state.selectedItem = itemId; // auto-equip for snappy flow
+      window.AtticAudio.pickup();
+      logTrace(`PICKUP -> ${ITEMS[itemId].name}`, "good");
+      renderInventory();
+    }
+  }
+
+  function consumeItem(itemId) {
+    state.inventory = state.inventory.filter((id) => id !== itemId);
+    if (state.selectedItem === itemId) state.selectedItem = null;
+    renderInventory();
+  }
+
+  function isHotspotAvailable(h) {
+    const f = state.flags;
+    if (h.id === "cat" && f.catAwake) return false;
+    if (h.id === "floorHatch" && !f.catAwake) return false;
+    return true;
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  /** Detect closest overlapping interactive hotspot for the player sprite */
+  function detectHotspot() {
+    const p = state.player;
+    const probe = { x: p.x - 10, y: p.y - 6, w: p.w + 20, h: p.h + 12 };
+    let best = null;
+    let bestDist = Infinity;
+    const pcx = p.x + p.w / 2;
+    const pcy = p.y + p.h / 2;
+
+    for (const h of HOTSPOTS) {
+      if (!isHotspotAvailable(h)) continue;
+      if (rectsOverlap(probe, h)) {
+        const d = Math.hypot(h.x + h.w / 2 - pcx, h.y + h.h / 2 - pcy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = h;
+        }
+      }
+    }
+    return best;
+  }
+
+  function canUseSelectedOn(h) {
+    if (!h || !state.selectedItem) return false;
+    const f = state.flags;
+    if (h.id === "steamPipe" && state.selectedItem === "duck" && !f.steamPlugged) return true;
+    if (h.id === "prismStand" && state.selectedItem === "ice" && f.steamPlugged && !f.waxMelted) return true;
+    if (h.id === "chimeBell" && state.selectedItem === "fork" && !f.catAwake) return true;
+    if (h.id === "fuseBox" && state.selectedItem === "coin" && !f.powerRestored) return true;
+    return false;
+  }
+
+  function funnyWrongUse(h, itemId) {
+    const lines = {
+      duck: [
+        "The Rubber Duck squeaks politely, but nothing happens here.",
+        "Cute idea, wrong spot. Where is there pressurized air escaping?",
+      ],
+      ice: [
+        "Too cold for that! Try placing the Ice Block somewhere sunny.",
+        "It just leaves a tiny puddle. It needs a beam of light to shine through.",
+      ],
+      fork: [
+        "Poke, poke. Nope — this Dinner Fork wants to ring like a tuning fork.",
+        "Not dinner time! What in the attic would chime if struck?",
+      ],
+      coin: [
+        "You toss the Copper Coin and catch it. It'd be great at completing a circuit...",
+        "No coin slot here. Check the attic's electrical box!",
+      ],
+    };
+    const pool = lines[itemId] || ["That doesn't seem to fit here."];
+    return pool[state.moves % pool.length];
+  }
+
+  function interactWith(hotspot) {
+    if (state.mode !== "PLAYING" || !hotspot) return;
+    window.AtticAudio.unlock();
+    const f = state.flags;
+    const eq = state.selectedItem;
+    state.moves++;
+
+    // Handle unexpected item uses first!
+    if (hotspot.id === "steamPipe") {
+      if (f.steamPlugged) {
+        showToast("The Rubber Duck is heroically plugging the steam valve.", "info");
+        return;
+      }
+      if (eq === "duck") {
+        consumeItem("duck");
+        f.steamPlugged = true;
+        window.AtticAudio.duckSqueak();
+        spawnBurst(705, 376, "#f7ca3e", 18, 120);
+        spawnBurst(320, 200, "#dce8ed", 20, 95);
+        showToast("SQUEEEEAK! The Rubber Duck plugs the valve — steam clears off the loft!", "success", 4.2);
+        logTrace("SOLVED: duck -> steamPipe", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on steamPipe`, "warn");
+        return;
+      }
+      showToast("A brass steam valve hissing loudly. It's fogging up the loft!", "info");
+      return;
+    }
+
+    if (hotspot.id === "bucket") {
+      if (!f.duckTaken) {
+        f.duckTaken = true;
+        addItem("duck");
+        spawnBurst(109, 416, "#7fd4f5", 14, 75);
+        showToast("Picked up a Rubber Duck! Surprisingly squeaky and airtight.", "success");
+      } else {
+        showToast("Just a leaky bucket catching roof drips.", "info");
+      }
+      return;
+    }
+
+    if (hotspot.id === "coldCrate") {
+      if (!f.iceTaken) {
+        f.iceTaken = true;
+        addItem("ice");
+        spawnBurst(239, 416, "#c2f2ff", 16, 85);
+        showToast("Picked up a crystal-clear Ice Block! It bends light cleanly.", "success");
+      } else {
+        showToast("An empty insulated crate. Still faintly chilly.", "info");
+      }
+      return;
+    }
+
+    if (hotspot.id === "prismStand") {
+      if (!f.steamPlugged) {
+        window.AtticAudio.wrong();
+        showToast("Too much hot steam billowing across the loft! Plug the steam pipe first.", "error");
+        logTrace("BLOCKED: steam cloud active", "warn");
+        return;
+      }
+      if (f.waxMelted) {
+        showToast("The Ice Block focuses moonlight into a crisp beam melting the box seal.", "info");
+        return;
+      }
+      if (eq === "ice") {
+        consumeItem("ice");
+        f.waxMelted = true;
+        window.AtticAudio.iceBeam();
+        spawnBurst(249, 184, "#a6f0ff", 20, 110);
+        spawnBurst(412, 214, "#e85d4f", 22, 110);
+        showToast("BRILLIANT! The Ice Block focuses moonlight and melts the red wax seal!", "success", 4.2);
+        logTrace("SOLVED: ice -> prismStand", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on prismStand`, "warn");
+        return;
+      }
+      showToast("A moonlight beam hits this empty lens stand. Something clear belongs here!", "info");
+      return;
+    }
+
+    if (hotspot.id === "waxBox") {
+      if (!f.waxMelted) {
+        showToast("Sealed shut with thick red wax. Too tough for bare hands!", "info");
+        return;
+      }
+      if (!f.forkTaken) {
+        f.forkTaken = true;
+        addItem("fork");
+        spawnBurst(412, 198, "#e6eef5", 16, 85);
+        showToast("Picked up a gleaming Dinner Fork! Wait... why was this locked away?", "success");
+      } else {
+        showToast("An empty music box dripping warm red wax.", "info");
+      }
+      return;
+    }
+
+    if (hotspot.id === "chimeBell") {
+      if (f.catAwake) {
+        window.AtticAudio.chimeFork();
+        showToast("It rings softly. Mr. Whiskers glares from the armchair.", "info");
+        return;
+      }
+      if (eq === "fork") {
+        consumeItem("fork");
+        f.catAwake = true;
+        f.coinFound = true;
+        window.AtticAudio.chimeFork();
+        setTimeout(() => window.AtticAudio.catMeow(), 260);
+        spawnBurst(522, 360, "#ffe484", 22, 125);
+        spawnBurst(394, 446, "#f0a960", 16, 95);
+        showToast("DINGGG! The Fork rings like a tuning fork — waking the Cat and exposing a hatch!", "success", 4.4);
+        logTrace("SOLVED: fork -> chimeBell", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on chimeBell`, "warn");
+        return;
+      }
+      showToast("A delicate chime bell. Bare hands just thud — it needs a metallic tap!", "info");
+      return;
+    }
+
+    if (hotspot.id === "cat") {
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast("Brr, Mr. Whiskers refuses to move. Maybe a loud clear chime will wake him.", "error");
+        logTrace(`NOPE: ${eq} on cat`, "warn");
+        return;
+      }
+      showToast("Mr. Whiskers is dead asleep on the braided rug. He won't budge.", "info");
+      return;
+    }
+
+    if (hotspot.id === "floorHatch") {
+      if (!f.coinTaken) {
+        f.coinTaken = true;
+        addItem("coin");
+        spawnBurst(393, 448, "#f0a868", 16, 90);
+        showToast("Picked up a heavy Copper Coin hidden under the rug!", "success");
+      } else {
+        showToast("The secret hatch is empty now.", "info");
+      }
+      return;
+    }
+
+    if (hotspot.id === "fuseBox") {
+      if (f.powerRestored) {
+        showToast("Your makeshift Copper Coin fuse is humming with green power!", "info");
+        return;
+      }
+      if (eq === "coin") {
+        consumeItem("coin");
+        f.powerRestored = true;
+        f.skylightOpen = true;
+        window.AtticAudio.coinSpark();
+        setTimeout(() => window.AtticAudio.hatchOpen(), 380);
+        spawnBurst(761, 194, "#69cf7c", 26, 135);
+        spawnBurst(548, 115, "#f7d46c", 24, 120);
+        showToast("ZAP! The Copper Coin bridges the blown fuse — the Vault Skylight slides open!", "success", 4.6);
+        logTrace("SOLVED: coin -> fuseBox", "good");
+        logTrace("EVENT -> SKYLIGHT_OPEN", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on fuseBox`, "warn");
+        return;
+      }
+      showToast("A blown glass fuse leaves a gap between two brass contacts. Need something conductive!", "info");
+      return;
+    }
+
+    if (hotspot.id === "skylight") {
+      if (f.skylightOpen) {
+        triggerVictory();
+      } else {
+        showToast("The motorized brass skylight hatch is sealed tight. Power is out!", "info");
+      }
+    }
+  }
+
+  function giveHint() {
+    if (state.mode !== "PLAYING") return;
+    window.AtticAudio.unlock();
+    state.hintsUsed++;
+    const f = state.flags;
+    let msg = "";
+    if (!f.duckTaken) msg = "Hint: Check the leaky bucket on the far left for something squeaky.";
+    else if (!f.steamPlugged) msg = "Hint: Equip the Rubber Duck and use it on the hissing Steam Pipe!";
+    else if (!f.iceTaken) msg = "Hint: Grab the clear Ice Block from the Cold Crate on the ground floor.";
+    else if (!f.waxMelted) msg = "Hint: Climb the ladder and place the Ice Block on the Sunbeam Stand.";
+    else if (!f.forkTaken) msg = "Hint: Open the melted Waxed Box on the upper loft.";
+    else if (!f.catAwake) msg = "Hint: Use the Dinner Fork like a tuning fork on the Chime Bell!";
+    else if (!f.coinTaken) msg = "Hint: Grab the Copper Coin from the Floor Hatch under the rug.";
+    else if (!f.powerRestored) msg = "Hint: Jam the Copper Coin into the Blown Fuse Box on the upper right!";
+    else msg = "Hint: Step up to the open Vault Skylight Hatch and press E to escape!";
+    showToast(msg, "hint", 5.0);
+    logTrace(`HINT #${state.hintsUsed} displayed`, "info");
+  }
+
+  function triggerVictory() {
+    state.mode = "VICTORY";
+    window.AtticAudio.victory();
+    spawnBurst(548, 115, "#f7d46c", 36, 170);
+    spawnBurst(548, 115, "#57c7b6", 26, 150);
+    document.getElementById("win-time").textContent = formatTime(state.elapsed);
+    document.getElementById("win-moves").textContent = String(state.moves);
+    document.getElementById("win-hints").textContent = String(state.hintsUsed);
+    document.getElementById("win-solved").textContent = `${countSolved()} / 4`;
+    victoryOverlay.classList.remove("hidden");
+    logTrace("VICTORY: Escaped Attic!", "good");
+  }
+
+  function resetGame(startImmediately = true) {
+    state = createInitialState();
+    particles = [];
+    toastTimer = 0;
+    speechToast.className = "speech-toast hidden";
+    victoryOverlay.classList.add("hidden");
+    if (startImmediately) {
+      state.mode = "PLAYING";
+      titleOverlay.classList.add("hidden");
+      canvas.focus();
+      logTrace("SESSION START", "info");
+      showToast("Find odd objects and use them in unexpected places to open the skylight!", "info", 4.0);
+    } else {
+      state.mode = "TITLE";
+      titleOverlay.classList.remove("hidden");
+    }
+    renderInventory();
+    updateHud();
+  }
+
+  function updateHud() {
+    hudProgressEl.textContent = `${countSolved()} / 4`;
+    hudMovesEl.textContent = String(state.moves);
+    hudTimeEl.textContent = formatTime(state.elapsed);
+
+    const p = state.player;
+    tracePosEl.textContent = `(${Math.round(p.x)}, ${Math.round(p.y)})`;
+    traceZoneEl.textContent = p.zone;
+    traceAnimEl.textContent = p.anim;
+    traceCollisionEl.textContent = state.activeHotspotId ? state.activeHotspotId.toUpperCase() : "NONE";
+    traceEquippedEl.textContent = state.selectedItem ? state.selectedItem.toUpperCase() : "HANDS";
+
+    const active = HOTSPOTS.find((h) => h.id === state.activeHotspotId);
+    if (active) {
+      targetHintEl.textContent = canUseSelectedOn(active)
+        ? `Ready: Use ${ITEMS[state.selectedItem].name}`
+        : active.label;
+    } else {
+      targetHintEl.textContent = p.zone === "LADDER" ? "Climbing ladder" : "Explore the attic";
+    }
+
+    for (const pill of flagPills) {
+      const key = pill.dataset.flag;
+      if (state.flags[key]) pill.classList.add("on");
+      else pill.classList.remove("on");
+    }
+  }
+
+  /** Click-to-move helper converts screen coords to logical 960x540 */
+  function canvasPoint(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = CANVAS_W / rect.width;
+    const scaleY = CANVAS_H / rect.height;
+    return {
+      x: (evt.clientX - rect.left) * scaleX,
+      y: (evt.clientY - rect.top) * scaleY,
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (evt) => {
+    if (state.mode !== "PLAYING") return;
+    window.AtticAudio.unlock();
+    const pt = canvasPoint(evt);
+
+    // Check if clicking directly on a hotspot
+    let clickedSpot = null;
+    for (const h of HOTSPOTS) {
+      if (!isHotspotAvailable(h)) continue;
+      if (pt.x >= h.x - 10 && pt.x <= h.x + h.w + 10 && pt.y >= h.y - 14 && pt.y <= h.y + h.h + 10) {
+        clickedSpot = h;
+        break;
+      }
+    }
+
+    if (clickedSpot) {
+      // If already right next to it, interact immediately!
+      if (state.activeHotspotId === clickedSpot.id) {
+        interactWith(clickedSpot);
+        return;
+      }
+      state.walkTarget = {
+        x: clickedSpot.x + clickedSpot.w / 2 - PLAYER_W / 2,
+        floor: clickedSpot.floor,
+        hotspotId: clickedSpot.id,
+      };
+    } else {
+      const floor = pt.y < 300 ? "LOFT" : "GROUND";
+      state.walkTarget = {
+        x: Math.max(36, Math.min(924 - PLAYER_W, pt.x - PLAYER_W / 2)),
+        floor,
+        hotspotId: null,
+      };
+    }
+  });
+
+  // Keyboard controls
+  window.addEventListener("keydown", (evt) => {
+    const k = evt.key.toLowerCase();
+    keys[k] = true;
+
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "tab"].includes(k)) {
+      evt.preventDefault();
+    }
+
+    if (k === "tab") {
+      toggleTracer();
+      return;
+    }
+    if (k === "b") {
+      toggleHitboxes();
+      return;
+    }
+    if (k === "m") {
+      toggleSound();
+      return;
+    }
+    if (k === "h") {
+      giveHint();
+      return;
+    }
+    if (k === "r" && state.mode !== "TITLE") {
+      resetGame(true);
+      return;
+    }
+
+    if (state.mode !== "PLAYING") {
+      if (k === "enter" || k === " ") resetGame(true);
+      return;
+    }
+
+    // Cancel auto-walk if player uses movement keys
+    if (["a", "d", "w", "s", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) {
+      state.walkTarget = null;
+    }
+
+    if (k === "e" || k === " ") {
+      const active = detectHotspot();
+      if (active) interactWith(active);
+    }
+
+    const num = parseInt(k, 10);
+    if (num >= 1 && num <= MAX_SLOTS) {
+      const itemId = state.inventory[num - 1];
+      if (itemId) selectItem(itemId);
+    }
+  });
+
+  window.addEventListener("keyup", (evt) => {
+    keys[evt.key.toLowerCase()] = false;
+  });
+
+  function toggleHitboxes() {
+    showHitboxes = !showHitboxes;
+    btnHitboxes.classList.toggle("active", showHitboxes);
+    btnHitboxes.setAttribute("aria-pressed", String(showHitboxes));
+    logTrace(`HITBOXES -> ${showHitboxes ? "ON" : "OFF"}`, "info");
+  }
+
+  function toggleTracer() {
+    const hidden = stageGrid.classList.toggle("tracer-hidden");
+    btnTracer.classList.toggle("active", !hidden);
+    btnTracer.setAttribute("aria-pressed", String(!hidden));
+  }
+
+  function toggleSound() {
+    const next = !window.AtticAudio.isEnabled();
+    window.AtticAudio.setEnabled(next);
+    btnSound.classList.toggle("active", next);
+    btnSound.setAttribute("aria-pressed", String(next));
+  }
+
+  btnPlay.addEventListener("click", () => {
+    window.AtticAudio.unlock();
+    resetGame(true);
+  });
+  btnReplay.addEventListener("click", () => resetGame(true));
+  btnHint.addEventListener("click", giveHint);
+  btnHitboxes.addEventListener("click", toggleHitboxes);
+  btnTracer.addEventListener("click", toggleTracer);
+  btnSound.addEventListener("click", toggleSound);
+  btnReset.addEventListener("click", () => resetGame(true));
+
+  /** Update movement, ladder climbing, auto-navigation & sprite collisions */
+  function updatePlayer(dt) {
+    const p = state.player;
+    p.vx = 0;
+    p.vy = 0;
+
+    let moveX = 0;
+    let moveY = 0;
+
+    if (keys["a"] || keys["arrowleft"]) moveX -= 1;
+    if (keys["d"] || keys["arrowright"]) moveX += 1;
+    if (keys["w"] || keys["arrowup"]) moveY -= 1;
+    if (keys["s"] || keys["arrowdown"]) moveY += 1;
+
+    // Auto-walk state machine (for smooth click-to-move)
+    if (moveX === 0 && moveY === 0 && state.walkTarget) {
+      const wt = state.walkTarget;
+      const curFloor = p.y + p.h <= LOFT_Y + 26 ? "LOFT" : "GROUND";
+      const onLadderX = p.x + p.w / 2 >= LADDER_X_MIN && p.x + p.w / 2 <= LADDER_X_MAX;
+
+      if (curFloor !== wt.floor) {
+        // Walk to ladder center first
+        const targetLX = LADDER_CENTER_X - p.w / 2;
+        if (!onLadderX && Math.abs(p.x - targetLX) > 6) {
+          moveX = Math.sign(targetLX - p.x);
+        } else {
+          p.x = targetLX;
+          moveY = wt.floor === "LOFT" ? -1 : 1;
+        }
+      } else {
+        const dx = wt.x - p.x;
+        if (Math.abs(dx) > 7) {
+          moveX = Math.sign(dx);
+        } else {
+          const spotId = wt.hotspotId;
+          state.walkTarget = null;
+          if (spotId) {
+            const h = HOTSPOTS.find((item) => item.id === spotId);
+            if (h) interactWith(h);
+          }
+        }
+      }
+    }
+
+    const pcx = p.x + p.w / 2;
+    const onLadderX = pcx >= LADDER_X_MIN && pcx <= LADDER_X_MAX;
+    const feetY = p.y + p.h;
+
+    if (moveY !== 0 && onLadderX) {
+      // Climb vertically along ladder
+      p.zone = "LADDER";
+      p.x += (LADDER_CENTER_X - p.w / 2 - p.x) * Math.min(1, dt * 14);
+      p.vy = moveY * CLIMB_SPEED;
+      p.y += p.vy * dt;
+      if (p.y + p.h <= LOFT_Y) {
+        p.y = LOFT_Y - p.h;
+        p.zone = "UPPER_LOFT";
+      } else if (p.y + p.h >= GROUND_Y) {
+        p.y = GROUND_Y - p.h;
+        p.zone = "GROUND_FLOOR";
+      }
+    } else if (moveX !== 0) {
+      // Snap off ladder to nearest floor if moving horizontally
+      if (p.zone === "LADDER") {
+        if (feetY < (LOFT_Y + GROUND_Y) / 2) {
+          p.y = LOFT_Y - p.h;
+          p.zone = "UPPER_LOFT";
+        } else {
+          p.y = GROUND_Y - p.h;
+          p.zone = "GROUND_FLOOR";
+        }
+      }
+      p.vx = moveX * MOVE_SPEED;
+      p.facing = moveX > 0 ? 1 : -1;
+      p.x += p.vx * dt;
+    }
+
+    // Clamp to room / loft solid colliders
+    if (p.zone === "UPPER_LOFT") {
+      p.x = Math.max(158, Math.min(832 - p.w, p.x));
+      p.y = LOFT_Y - p.h;
+    } else if (p.zone === "GROUND_FLOOR") {
+      p.x = Math.max(32, Math.min(928 - p.w, p.x));
+      p.y = GROUND_Y - p.h;
+    }
+
+    // Animation state label for HUD tracer
+    if (p.zone === "LADDER") p.anim = Math.abs(p.vy) > 5 ? "CLIMB" : "HOLD";
+    else if (Math.abs(p.vx) > 8) p.anim = "WALK";
+    else p.anim = "IDLE";
+
+    // Subtle footstep / climb foley
+    stepCooldown -= dt;
+    if ((p.anim === "WALK" || p.anim === "CLIMB") && stepCooldown <= 0) {
+      if (p.anim === "WALK") window.AtticAudio.step();
+      else window.AtticAudio.climb();
+      stepCooldown = 0.28;
+    }
+
+    // Update overlapping hotspot collision
+    const prev = state.activeHotspotId;
+    const hit = detectHotspot();
+    state.activeHotspotId = hit ? hit.id : null;
+    if (prev !== state.activeHotspotId && hit) {
+      logTrace(`COLLIDE -> ${hit.id}`, "");
+    }
+  }
+
+  function updateParticles(dt) {
+    // Update ambient dust motes
+    for (const d of dustMotes) {
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.x < 0) d.x = CANVAS_W;
+      if (d.x > CANVAS_W) d.x = 0;
+      if (d.y < 0) d.y = GROUND_Y - 30;
+      if (d.y > GROUND_Y - 30) d.y = 0;
+    }
+
+    // Water drip from overhead pipe into bucket
+    if (Math.random() < dt * 2.2) {
+      particles.push({
+        x: 107,
+        y: 314,
+        vx: 0,
+        vy: 140,
+        life: 0.72,
+        maxLife: 0.72,
+        r: 2.2,
+        color: "#7dd3f5",
+      });
+    }
+
+    // Hissing steam from valve when not plugged
+    if (!state.flags.steamPlugged && Math.random() < dt * 12) {
+      particles.push({
+        x: 705 + (Math.random() - 0.5) * 14,
+        y: 382,
+        vx: -18 + Math.random() * 36,
+        vy: -55 - Math.random() * 45,
+        life: 0.9,
+        maxLife: 0.9,
+        r: 5 + Math.random() * 6,
+        color: "rgba(235,240,245,0.6)",
+      });
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function renderHitboxes() {
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.font = "9px monospace";
+    // Solid colliders (red)
+    for (const s of SOLID_COLLIDERS) {
+      ctx.strokeStyle = "rgba(223, 99, 82, 0.75)";
+      ctx.strokeRect(s.x, s.y, s.w, s.h);
+    }
+    // Ladder trigger zone (blue)
+    ctx.strokeStyle = "rgba(100, 180, 255, 0.85)";
+    ctx.strokeRect(LADDER_X_MIN, LOFT_Y, LADDER_X_MAX - LADDER_X_MIN, GROUND_Y - LOFT_Y);
+    // Hotspots (gold/teal)
+    for (const h of HOTSPOTS) {
+      if (!isHotspotAvailable(h)) continue;
+      ctx.strokeStyle = state.activeHotspotId === h.id ? "#57c7b6" : "rgba(240, 184, 76, 0.75)";
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(h.id, h.x + 2, h.y - 3);
+    }
+    // Player AABB (green)
+    ctx.strokeStyle = "#69cf7c";
+    ctx.strokeRect(state.player.x, state.player.y, state.player.w, state.player.h);
+    ctx.restore();
+  }
+
+  function render(t) {
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    window.AtticSprites.drawAtticBackground(ctx, state, t);
+    window.AtticSprites.drawProps(ctx, state, t, state.activeHotspotId);
+
+    // Ambient dust motes
+    ctx.fillStyle = "#fff3cc";
+    for (const d of dustMotes) {
+      ctx.globalAlpha = d.a;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Player sprite
+    window.AtticSprites.drawPlayer(ctx, state.player, state.selectedItem, t);
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Active hotspot prompt badge
+    if (state.mode === "PLAYING" && state.activeHotspotId) {
+      const h = HOTSPOTS.find((item) => item.id === state.activeHotspotId);
+      if (h) window.AtticSprites.drawHotspotBadge(ctx, h, state.selectedItem, canUseSelectedOn(h));
+    }
+
+    if (showHitboxes) renderHitboxes();
+  }
+
+  function loop(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (dt > 0) {
+      fpsSamples.push(1 / dt);
+      if (fpsSamples.length > 20) fpsSamples.shift();
+    }
+
+    if (state.mode === "PLAYING") {
+      state.elapsed += dt;
+      updatePlayer(dt);
+    }
+
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) speechToast.classList.add("hidden");
+    }
+
+    updateParticles(dt);
+    render(now / 1000);
+    updateHud();
+
+    if (fpsSamples.length && Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) {
+      const avg = Math.round(fpsSamples.reduce((a, b) => a + b, 0) / fpsSamples.length);
+      traceFpsEl.textContent = `${avg} FPS`;
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // Boot live animated scene behind title card
+  renderInventory();
+  updateHud();
+  logTrace("ENGINE READY", "info");
+  requestAnimationFrame(loop);
+})();
