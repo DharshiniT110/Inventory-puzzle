@@ -46,6 +46,11 @@
 - Verified **Old Battery** + **Clockwork Gear** activation on the **Broken Machine** (`MACHINE_FIXED`).
 - Unified HUD puzzle progress tracking to **`8 / 8`** (4 core escape puzzles + 4 environmental interactions).
 
-## Phase 9 — UX, Testing & Release
+## Phase 9 — Puzzle Feedback System (Completed)
+- Added animated **`★ PUZZLE SOLVED! • X / 8`** top ribbon banner with elastic pop/spin CSS keyframes.
+- Added floating in-world Canvas text popups (`★ PUZZLE SOLVED!`, `+ BRASS KEY`, etc.) with elastic scale bounce and fade.
+- Added crisp micro screen shake and celebratory golden flash pulse whenever a puzzle is solved.
+
+## Phase 10 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
