@@ -102,6 +102,8 @@
   const victoryOverlay = document.getElementById("victory-overlay");
   const speechToast = document.getElementById("speech-toast");
   const invSlotsEl = document.getElementById("inventory-slots");
+  const invCountEl = document.getElementById("inv-count");
+  const btnDeselect = document.getElementById("btn-deselect");
   const selectedDescEl = document.getElementById("selected-desc");
   const targetHintEl = document.getElementById("target-hint");
 
@@ -136,6 +138,7 @@
   let showHitboxes = false;
   let particles = [];
   let dustMotes = initDustMotes();
+  let lastPickedItem = null;
 
   function createInitialState() {
     return {
@@ -274,6 +277,7 @@
         const item = ITEMS[itemId];
         slot.classList.add("filled");
         if (state.selectedItem === itemId) slot.classList.add("selected");
+        if (lastPickedItem === itemId) slot.classList.add("just-added");
         slot.title = `${item.name}: ${item.desc}`;
 
         const mini = document.createElement("canvas");
@@ -296,13 +300,42 @@
       invSlotsEl.appendChild(slot);
     }
 
+    lastPickedItem = null;
+    if (invCountEl) invCountEl.textContent = `${state.inventory.length} / ${MAX_SLOTS}`;
+    if (btnDeselect) btnDeselect.disabled = !state.selectedItem;
+
     if (state.selectedItem && ITEMS[state.selectedItem]) {
-      selectedDescEl.textContent = `${ITEMS[state.selectedItem].name} — ${ITEMS[state.selectedItem].desc}`;
+      const idx = state.inventory.indexOf(state.selectedItem) + 1;
+      selectedDescEl.textContent = `[${idx}] ${ITEMS[state.selectedItem].name} — ${ITEMS[state.selectedItem].desc}`;
     } else {
       selectedDescEl.textContent = state.inventory.length
-        ? "Click an item or press 1–6 to equip"
+        ? "Click slot, 1–9, Q/[, ] or wheel to switch"
         : "Collect curios from around the attic";
     }
+  }
+
+  function deselectItem() {
+    if (!state.selectedItem) return;
+    window.AtticAudio.unlock();
+    state.selectedItem = null;
+    window.AtticAudio.equip();
+    logTrace("EQUIP -> HANDS", "info");
+    renderInventory();
+    updateHud();
+  }
+
+  function cycleItem(dir) {
+    if (state.mode !== "PLAYING" || !state.inventory.length) return;
+    window.AtticAudio.unlock();
+    const cur = state.inventory.indexOf(state.selectedItem);
+    let next;
+    if (cur === -1) next = dir > 0 ? 0 : state.inventory.length - 1;
+    else next = (cur + dir + state.inventory.length) % state.inventory.length;
+    state.selectedItem = state.inventory[next];
+    window.AtticAudio.equip();
+    logTrace(`SWITCH -> [${next + 1}] ${state.selectedItem.toUpperCase()}`, "info");
+    renderInventory();
+    updateHud();
   }
 
   function selectItem(itemId) {
@@ -325,6 +358,7 @@
     if (!state.inventory.includes(itemId)) {
       state.inventory.push(itemId);
       state.selectedItem = itemId; // auto-equip for snappy flow
+      lastPickedItem = itemId;
       window.AtticAudio.pickup();
       logTrace(`PICKUP -> ${ITEMS[itemId].name}`, "good");
       renderInventory();
@@ -708,7 +742,12 @@
     traceZoneEl.textContent = p.zone;
     traceAnimEl.textContent = p.anim;
     traceCollisionEl.textContent = state.activeHotspotId ? state.activeHotspotId.toUpperCase() : "NONE";
-    traceEquippedEl.textContent = state.selectedItem ? state.selectedItem.toUpperCase() : "HANDS";
+    if (state.selectedItem) {
+      const slotNum = state.inventory.indexOf(state.selectedItem) + 1;
+      traceEquippedEl.textContent = `[${slotNum}] ${state.selectedItem.toUpperCase()}`;
+    } else {
+      traceEquippedEl.textContent = "HANDS";
+    }
 
     const active = HOTSPOTS.find((h) => h.id === state.activeHotspotId);
     if (active) {
@@ -818,12 +857,35 @@
       if (active) interactWith(active);
     }
 
+    if (k === "escape" || k === "0") {
+      deselectItem();
+      return;
+    }
+    if (k === "q" || k === "[") {
+      cycleItem(-1);
+      return;
+    }
+    if (k === "]") {
+      cycleItem(1);
+      return;
+    }
+
     const num = parseInt(k, 10);
     if (num >= 1 && num <= MAX_SLOTS) {
       const itemId = state.inventory[num - 1];
       if (itemId) selectItem(itemId);
     }
   });
+
+  // Mouse wheel switches smoothly between collected inventory items
+  const onWheelCycle = (evt) => {
+    if (state.mode !== "PLAYING" || !state.inventory.length) return;
+    evt.preventDefault();
+    cycleItem(evt.deltaY > 0 ? 1 : -1);
+  };
+  canvas.addEventListener("wheel", onWheelCycle, { passive: false });
+  invSlotsEl.addEventListener("wheel", onWheelCycle, { passive: false });
+  if (btnDeselect) btnDeselect.addEventListener("click", deselectItem);
 
   window.addEventListener("keyup", (evt) => {
     keys[evt.key.toLowerCase()] = false;
