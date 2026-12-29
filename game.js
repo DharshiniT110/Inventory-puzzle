@@ -84,6 +84,11 @@
     { id: "pickupGear", label: "Take Clockwork Gear", floor: "GROUND", x: 760, y: 422, w: 52, h: 48, useWith: null },
     { id: "pickupBattery", label: "Take Old Battery", floor: "LOFT", x: 660, y: 202, w: 52, h: 48, useWith: null },
     { id: "pickupStone", label: "Take Smooth Stone", floor: "LOFT", x: 158, y: 206, w: 52, h: 44, useWith: null },
+    // Phase 7 Environmental Interactions
+    { id: "lockedDoor", label: "Locked Closet", floor: "GROUND", x: 842, y: 290, w: 66, h: 176, useWith: "key" },
+    { id: "brokenMachine", label: "Broken Machine", floor: "LOFT", x: 636, y: 150, w: 80, h: 98, useWith: "gear" },
+    { id: "blockedPassage", label: "Blocked Passage", floor: "GROUND", x: 288, y: 396, w: 50, h: 72, useWith: "rope" },
+    { id: "wallSwitch", label: "Wall Switch", floor: "GROUND", x: 446, y: 336, w: 40, h: 130, useWith: "stone" },
   ];
 
   // Solid room boundary colliders (for collision visualization & clamping)
@@ -179,6 +184,12 @@
         coinFound: false,
         powerRestored: false,
         skylightOpen: false,
+        doorOpen: false,
+        machineGear: false,
+        machineBattery: false,
+        machineFixed: false,
+        passageOpen: false,
+        switchOn: false,
       },
       logs: [],
     };
@@ -416,6 +427,11 @@
     if (h.id === "prismStand" && state.selectedItem === "ice" && f.steamPlugged && !f.waxMelted) return true;
     if (h.id === "chimeBell" && state.selectedItem === "fork" && !f.catAwake) return true;
     if (h.id === "fuseBox" && state.selectedItem === "coin" && !f.powerRestored) return true;
+    if (h.id === "lockedDoor" && state.selectedItem === "key" && !f.doorOpen) return true;
+    if (h.id === "brokenMachine" && state.selectedItem === "gear" && !f.machineGear) return true;
+    if (h.id === "brokenMachine" && state.selectedItem === "battery" && !f.machineBattery) return true;
+    if (h.id === "blockedPassage" && state.selectedItem === "rope" && !f.passageOpen) return true;
+    if (h.id === "wallSwitch" && state.selectedItem === "stone" && !f.switchOn) return true;
     return false;
   }
 
@@ -676,6 +692,133 @@
       } else {
         showToast("The motorized brass skylight hatch is sealed tight. Power is out!", "info");
       }
+      return;
+    }
+
+    // Phase 7 Environmental Interactions
+    if (hotspot.id === "lockedDoor") {
+      if (f.doorOpen) {
+        showToast("The brass closet is unlocked — neat blueprints tucked inside.", "info");
+        return;
+      }
+      if (eq === "key") {
+        consumeItem("key");
+        f.doorOpen = true;
+        window.AtticAudio.hatchOpen();
+        spawnBurst(875, 342, "#f0c75e", 20, 110);
+        showToast("CLICK! The Brass Key unlocked the riveted closet door!", "success", 3.8);
+        logTrace("INTERACT: key -> lockedDoor", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on lockedDoor`, "warn");
+        return;
+      }
+      showToast("A locked brass closet door. Looks like it needs a Brass Key.", "info");
+      return;
+    }
+
+    if (hotspot.id === "brokenMachine") {
+      if (f.machineFixed) {
+        showToast("The Clockwork Generator is humming smoothly!", "info");
+        return;
+      }
+      if (eq === "gear" && !f.machineGear) {
+        consumeItem("gear");
+        f.machineGear = true;
+        f.machineFixed = f.machineGear && f.machineBattery;
+        window.AtticAudio.coinSpark();
+        spawnBurst(666, 198, "#e3b454", 18, 105);
+        showToast(
+          f.machineFixed
+            ? "WHIRR! Gear + Battery installed — the Clockwork Machine roars back to life!"
+            : "Clockwork Gear snapped in! Now it just needs an Old Battery.",
+          "success",
+          4.0
+        );
+        logTrace(f.machineFixed ? "SOLVED: machineFixed" : "PART: gear -> brokenMachine", "good");
+        updateHud();
+        return;
+      }
+      if (eq === "battery" && !f.machineBattery) {
+        consumeItem("battery");
+        f.machineBattery = true;
+        f.machineFixed = f.machineGear && f.machineBattery;
+        window.AtticAudio.coinSpark();
+        spawnBurst(695, 194, "#69cf7c", 18, 105);
+        showToast(
+          f.machineFixed
+            ? "WHIRR! Battery + Gear installed — the Clockwork Machine roars back to life!"
+            : "Old Battery slotted in! Now it just needs a Clockwork Gear.",
+          "success",
+          4.0
+        );
+        logTrace(f.machineFixed ? "SOLVED: machineFixed" : "PART: battery -> brokenMachine", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on brokenMachine`, "warn");
+        return;
+      }
+      showToast(
+        !f.machineGear && !f.machineBattery
+          ? "A broken machine missing a Clockwork Gear and an Old Battery."
+          : !f.machineGear
+            ? "Almost fixed — it needs a Clockwork Gear."
+            : "Almost fixed — it needs an Old Battery.",
+        "info"
+      );
+      return;
+    }
+
+    if (hotspot.id === "blockedPassage") {
+      if (f.passageOpen) {
+        showToast("The barricaded vent passage is hauled wide open!", "info");
+        return;
+      }
+      if (eq === "rope") {
+        consumeItem("rope");
+        f.passageOpen = true;
+        window.AtticAudio.hatchOpen();
+        spawnBurst(314, 432, "#d9a96c", 20, 110);
+        showToast("HEAVE! You lashed the Climbing Rope to the boards and cleared the passage!", "success", 3.8);
+        logTrace("INTERACT: rope -> blockedPassage", "good");
+        updateHud();
+        return;
+      }
+      if (eq) {
+        window.AtticAudio.wrong();
+        showToast(funnyWrongUse(hotspot, eq), "error");
+        logTrace(`NOPE: ${eq} on blockedPassage`, "warn");
+        return;
+      }
+      showToast("A wooden barricade blocks this narrow passage. A sturdy Rope could yank it free!", "info");
+      return;
+    }
+
+    if (hotspot.id === "wallSwitch") {
+      if (eq === "stone" && !f.switchOn) {
+        consumeItem("stone");
+        f.switchOn = true;
+        window.AtticAudio.chimeFork();
+        spawnBurst(466, 360, "#ffe47a", 20, 115);
+        showToast("CLUNK! Nice toss — the Smooth Stone flipped the switch and lit the string lights!", "success", 4.0);
+        logTrace("SWITCH: stone -> wallSwitch ON", "good");
+        updateHud();
+        return;
+      }
+      f.switchOn = !f.switchOn;
+      window.AtticAudio.equip();
+      spawnBurst(466, 360, f.switchOn ? "#ffe47a" : "#8a9299", 12, 80);
+      showToast(f.switchOn ? "Click! Overhead string lights glow warmly across the attic." : "Click! String lights switched off.", "info");
+      logTrace(`SWITCH -> ${f.switchOn ? "ON" : "OFF"}`, "info");
+      updateHud();
     }
   }
 
