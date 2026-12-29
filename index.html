@@ -164,8 +164,11 @@
     <!-- Bottom Inventory Bar -->
     <footer class="inventory-bar" aria-label="Inventory">
       <div class="inv-label-col">
-        <span class="inv-heading">INVENTORY</span>
-        <span class="inv-hint" id="selected-desc">Click an item or press 1–9 to equip</span>
+        <div class="inv-heading-row">
+          <span class="inv-heading">INVENTORY <span id="inv-count" class="inv-count">0 / 9</span></span>
+          <button id="btn-deselect" class="inv-clear-btn" type="button" title="Deselect item (Esc or 0)" disabled>Hands</button>
+        </div>
+        <span class="inv-hint" id="selected-desc">Click slot, 1–9, Q/[, ] or wheel to switch</span>
       </div>
       <div id="inventory-slots" class="inventory-slots" role="list">
         <!-- Populated dynamically by game.js -->
