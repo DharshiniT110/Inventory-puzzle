@@ -237,6 +237,53 @@ body {
   transform: translate(-50%, 8px);
 }
 
+/* Animated Puzzle Solved Ribbon Banner */
+.solved-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(26, 62, 42, 0.96) 0%, rgba(18, 42, 29, 0.98) 100%);
+  border: 2px solid var(--accent-gold);
+  color: #fff4cc;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(240, 184, 76, 0.35);
+  pointer-events: none;
+  z-index: 15;
+  animation: bannerPop 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.solved-banner.hidden {
+  display: none;
+}
+
+.solved-star {
+  color: var(--accent-gold);
+  font-size: 15px;
+  animation: starSpin 0.6s ease-out;
+}
+
+@keyframes bannerPop {
+  0% { opacity: 0; transform: translate(-50%, -22px) scale(0.84); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  22% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -12px) scale(0.96); }
+}
+
+@keyframes starSpin {
+  0% { transform: scale(0.4) rotate(-90deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
 /* Overlays */
 .overlay-card {
   position: absolute;
