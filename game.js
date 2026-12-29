@@ -122,6 +122,8 @@
         facing: 1,
         zone: "GROUND_FLOOR",
         anim: "IDLE",
+        interactTimer: 0,
+        wallHit: null,
       },
       walkTarget: null, // { x, floor, hotspotId }
       inventory: [],
@@ -371,6 +373,7 @@
     const f = state.flags;
     const eq = state.selectedItem;
     state.moves++;
+    state.player.interactTimer = 0.38;
 
     // Handle unexpected item uses first!
     if (hotspot.id === "steamPipe") {
@@ -582,6 +585,7 @@
 
   function triggerVictory() {
     state.mode = "VICTORY";
+    state.player.anim = "VICTORY";
     window.AtticAudio.victory();
     spawnBurst(548, 115, "#f7d46c", 36, 170);
     spawnBurst(548, 115, "#57c7b6", 26, 150);
@@ -884,16 +888,36 @@
       spawnBurst(p.wallHit === "LEFT" ? p.x : p.x + p.w, p.y + p.h - 10, "#e8c484", 5, 45);
     }
 
+    // Decay interact animation timer
+    if (p.interactTimer > 0) {
+      p.interactTimer = Math.max(0, p.interactTimer - dt);
+    }
+
     // Animation state label for HUD tracer
-    if (p.zone === "LADDER") p.anim = Math.abs(p.vy) > 5 ? "CLIMB" : "HOLD";
+    if (state.mode === "VICTORY") p.anim = "VICTORY";
+    else if (p.interactTimer > 0) p.anim = "INTERACT";
+    else if (p.zone === "LADDER") p.anim = Math.abs(p.vy) > 5 ? "CLIMB" : "HOLD";
     else if (Math.abs(p.vx) > 8) p.anim = "WALK";
     else p.anim = "IDLE";
 
-    // Subtle footstep / climb foley
+    // Subtle footstep / climb foley + walking dust puffs
     stepCooldown -= dt;
     if ((p.anim === "WALK" || p.anim === "CLIMB") && stepCooldown <= 0) {
-      if (p.anim === "WALK") window.AtticAudio.step();
-      else window.AtticAudio.climb();
+      if (p.anim === "WALK") {
+        window.AtticAudio.step();
+        particles.push({
+          x: p.x + p.w / 2 - p.facing * 8,
+          y: p.y + p.h - 2,
+          vx: -p.facing * (14 + Math.random() * 14),
+          vy: -12 - Math.random() * 10,
+          life: 0.32,
+          maxLife: 0.32,
+          r: 2.2 + Math.random() * 1.6,
+          color: "rgba(218, 192, 152, 0.55)",
+        });
+      } else {
+        window.AtticAudio.climb();
+      }
       stepCooldown = 0.28;
     }
 
