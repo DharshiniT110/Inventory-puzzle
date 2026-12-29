@@ -299,6 +299,34 @@
     // Hanging adventure pennant bunting across ceiling
     drawBunting(ctx, 162, 798, 22, t);
 
+    // Overhead warm string lights illuminated when the Wall Switch is ON!
+    if (state.flags.switchOn) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(90, 70, 50, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(158, 268);
+      ctx.quadraticCurveTo(370, 294, 588, 268);
+      ctx.stroke();
+      for (let i = 1; i <= 7; i++) {
+        const u = i / 8;
+        const bx = 158 + (588 - 158) * u;
+        const by = 268 + 4 * u * (1 - u) * 26;
+        const glow = ctx.createRadialGradient(bx, by + 5, 2, bx, by + 5, 34);
+        glow.addColorStop(0, "rgba(255, 226, 130, 0.65)");
+        glow.addColorStop(1, "rgba(255, 200, 90, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(bx, by + 5, 34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff2b3";
+        ctx.beginPath();
+        ctx.arc(bx, by + 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Warm timber ceiling beams & diagonal braces
     ctx.fillStyle = "#4d3523";
     ctx.fillRect(0, 0, 960, 18);
@@ -1110,6 +1138,130 @@
         ctx.lineTo(548, 131);
         ctx.stroke();
       }
+    }
+
+    // Phase 7 Environmental Interactions: Locked Door, Broken Machine, Blocked Passage, Wall Switch
+    // 1) Locked Door (Riveted brass closet on ground right wall beside armchair)
+    {
+      const hi = activeId === "lockedDoor";
+      if (hi) drawGlowRect(ctx, 842, 286, 66, 110);
+      ctx.fillStyle = "#3d2a1b";
+      ctx.strokeStyle = "#22160c";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 846, 290, 58, 102, 6);
+      ctx.fill();
+      ctx.stroke();
+      if (f.doorOpen) {
+        // Open glowing cabinet interior with rolled golden blueprints
+        ctx.fillStyle = "#1c3330";
+        roundedRect(ctx, 852, 296, 46, 90, 4);
+        ctx.fill();
+        ctx.fillStyle = "#69cf7c";
+        ctx.fillRect(858, 316, 34, 4);
+        ctx.fillStyle = "#f0c75e";
+        roundedRect(ctx, 862, 332, 26, 12, 3);
+        ctx.fill();
+        ctx.fillStyle = "#f4ead8";
+        ctx.font = "bold 8px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("OPEN", 875, 376);
+      } else {
+        // Locked brass door + keyhole
+        ctx.fillStyle = "#6e4e2e";
+        roundedRect(ctx, 852, 296, 46, 90, 4);
+        ctx.fill();
+        ctx.fillStyle = "#d9a94c";
+        ctx.beginPath();
+        ctx.arc(886, 342, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1e140c";
+        ctx.fillRect(884.5, 341, 3, 7);
+      }
+    }
+
+    // 2) Broken Clockwork Machine (Upper loft right, left of Fuse Box)
+    {
+      const hi = activeId === "brokenMachine";
+      if (hi) drawGlowRect(ctx, 636, 148, 80, 96);
+      ctx.fillStyle = "#485259";
+      ctx.strokeStyle = "#1e2428";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 642, 156, 68, 84, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Spinning gear slot
+      if (f.machineGear) {
+        drawGear(ctx, 666, 198, 16, 7, f.machineFixed ? t * 3.2 : 0.2, "#d9a248");
+      } else {
+        ctx.strokeStyle = "#8a9aa3";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(666, 198, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // Battery slot
+      ctx.fillStyle = "#1e2529";
+      ctx.fillRect(688, 180, 14, 28);
+      if (f.machineBattery) {
+        drawItemIcon(ctx, "battery", 695, 194, 0.72);
+      }
+      // Status indicator LED
+      ctx.fillStyle = f.machineFixed ? "#69cf7c" : "#df5244";
+      ctx.beginPath();
+      ctx.arc(676, 166, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3) Blocked Passage (Ground left floor grate behind boards until cleared with Rope)
+    {
+      const hi = activeId === "blockedPassage";
+      if (hi) drawGlowRect(ctx, 290, 396, 48, 70);
+      ctx.fillStyle = f.passageOpen ? "#131c24" : "#3b291a";
+      ctx.strokeStyle = "#22160c";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 294, 400, 40, 66, 4);
+      ctx.fill();
+      ctx.stroke();
+      if (f.passageOpen) {
+        ctx.fillStyle = "#57c7b6";
+        ctx.font = "bold 8px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("CLEAR", 314, 438);
+      } else {
+        // Crossed wooden barricade planks
+        ctx.strokeStyle = "#8c613a";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(295, 412);
+        ctx.lineTo(333, 452);
+        ctx.moveTo(333, 412);
+        ctx.lineTo(295, 452);
+        ctx.stroke();
+      }
+    }
+
+    // 4) Wall Lever Switch (Ground center, right of Chalkboard)
+    {
+      const hi = activeId === "wallSwitch";
+      if (hi) drawGlowRect(ctx, 448, 336, 36, 56);
+      ctx.fillStyle = "#3f3832";
+      ctx.strokeStyle = "#1d1814";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 454, 344, 24, 38, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Lever arm tilts UP when ON, DOWN when OFF
+      ctx.strokeStyle = "#d8c3a5";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(466, 363);
+      ctx.lineTo(466 + (f.switchOn ? 8 : -8), f.switchOn ? 349 : 375);
+      ctx.stroke();
+      ctx.fillStyle = f.switchOn ? "#69cf7c" : "#df6352";
+      ctx.beginPath();
+      ctx.arc(466 + (f.switchOn ? 8 : -8), f.switchOn ? 349 : 375, 4.5, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Phase 5 Collectible World Pickups (Key, Rope, Gear, Battery, Stone)
