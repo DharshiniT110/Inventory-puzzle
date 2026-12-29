@@ -136,6 +136,121 @@
         ctx.fillText("₵", 0, 0.5);
         break;
       }
+
+      case "key": {
+        // Ornate Brass Key
+        ctx.rotate(-0.45);
+        ctx.fillStyle = "#e8bd54";
+        ctx.strokeStyle = "#7a5314";
+        ctx.lineWidth = 1.5;
+        // Bow (ring)
+        ctx.beginPath();
+        ctx.arc(-6, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#291d12";
+        ctx.beginPath();
+        ctx.arc(-6, 0, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Shaft & teeth
+        ctx.fillStyle = "#e8bd54";
+        ctx.fillRect(-1, -1.8, 13, 3.6);
+        ctx.strokeRect(-1, -1.8, 13, 3.6);
+        ctx.fillRect(6, 1.8, 2.5, 4);
+        ctx.fillRect(10, 1.8, 2.5, 3.2);
+        break;
+      }
+
+      case "rope": {
+        // Coiled Climbing Rope
+        ctx.strokeStyle = "#c99b63";
+        ctx.lineWidth = 3.2;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.ellipse(0, 4 - i * 4, 9.5 - i * 1.2, 3.6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "#6e4b23";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(8, 2);
+        ctx.quadraticCurveTo(13, -4, 9, -9);
+        ctx.stroke();
+        break;
+      }
+
+      case "gear": {
+        // Clockwork Brass Gear
+        ctx.fillStyle = "#d9a248";
+        ctx.strokeStyle = "#6b4714";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const a = (i * Math.PI) / 8;
+          const r = i % 2 === 0 ? 10 : 7.4;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#261c12";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case "battery": {
+        // Vintage Zinc Battery
+        ctx.fillStyle = "#4d7c8a";
+        ctx.strokeStyle = "#1f353b";
+        ctx.lineWidth = 1.5;
+        roundedRect(ctx, -7, -9, 14, 19, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        // Top positive cap
+        ctx.fillStyle = "#d8b45c";
+        ctx.fillRect(-3.5, -12, 7, 3.5);
+        // Band & lightning bolt
+        ctx.fillStyle = "#2a454d";
+        ctx.fillRect(-6, -2, 12, 9);
+        ctx.fillStyle = "#ffe47a";
+        ctx.beginPath();
+        ctx.moveTo(1, -6);
+        ctx.lineTo(-3, 1);
+        ctx.lineTo(0.5, 1);
+        ctx.lineTo(-1, 6.5);
+        ctx.lineTo(3.5, -0.5);
+        ctx.lineTo(0, -0.5);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
+
+      case "stone": {
+        // Smooth River Stone
+        ctx.fillStyle = "#8a9299";
+        ctx.strokeStyle = "#444b52";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-9, 3);
+        ctx.quadraticCurveTo(-10, -7, -1, -8);
+        ctx.quadraticCurveTo(9, -8, 10, 1);
+        ctx.quadraticCurveTo(9, 8, -1, 8);
+        ctx.quadraticCurveTo(-8, 8, -9, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Highlight facet
+        ctx.fillStyle = "#b8c2cc";
+        ctx.beginPath();
+        ctx.ellipse(-2.5, -3.5, 4.5, 2.2, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
     }
 
     ctx.restore();
@@ -995,6 +1110,29 @@
         ctx.lineTo(548, 131);
         ctx.stroke();
       }
+    }
+
+    // Phase 5 Collectible World Pickups (Key, Rope, Gear, Battery, Stone)
+    const worldPickups = [
+      { flag: "keyTaken", hotspot: "pickupKey", item: "key", cx: 222, cy: 360, gx: 198, gy: 336, gw: 48, gh: 52 },
+      { flag: "ropeTaken", hotspot: "pickupRope", item: "rope", cx: 668, cy: 452, gx: 644, gy: 426, gw: 48, gh: 44 },
+      { flag: "gearTaken", hotspot: "pickupGear", item: "gear", cx: 786, cy: 452, gx: 762, gy: 426, gw: 48, gh: 44 },
+      { flag: "batteryTaken", hotspot: "pickupBattery", item: "battery", cx: 686, cy: 230, gx: 662, gy: 204, gw: 48, gh: 44 },
+      { flag: "stoneTaken", hotspot: "pickupStone", item: "stone", cx: 184, cy: 234, gx: 160, gy: 210, gw: 48, gh: 40 },
+    ];
+    for (const pk of worldPickups) {
+      if (f[pk.flag]) continue;
+      if (activeId === pk.hotspot) drawGlowRect(ctx, pk.gx, pk.gy, pk.gw, pk.gh);
+      const bob = Math.sin(t * 3.1 + pk.cx * 0.03) * 2.5;
+      // Soft collectible shimmer halo
+      const halo = ctx.createRadialGradient(pk.cx, pk.cy + bob, 2, pk.cx, pk.cy + bob, 18);
+      halo.addColorStop(0, "rgba(255, 226, 132, 0.35)");
+      halo.addColorStop(1, "rgba(255, 226, 132, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(pk.cx, pk.cy + bob, 18, 0, Math.PI * 2);
+      ctx.fill();
+      drawItemIcon(ctx, pk.item, pk.cx, pk.cy + bob, 0.9);
     }
 
     // Thick Steam Cloud blocking upper loft left path until duck plugs the Steam Pipe!
