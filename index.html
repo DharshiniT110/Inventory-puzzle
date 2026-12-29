@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clockwork Attic — 2D Inventory Puzzle Adventure</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Compact HUD Bar -->
+    <header class="hud-top">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">⚙</span>
+        <div>
+          <h1 class="brand-title">CLOCKWORK ATTIC</h1>
+          <p class="brand-sub">Use ordinary objects in unexpected places</p>
+        </div>
+      </div>
+
+      <div class="hud-metrics" aria-label="Live progress metrics">
+        <div class="metric-chip">
+          <span class="metric-label">PUZZLES</span>
+          <span class="metric-value" id="hud-progress">0 / 4</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">MOVES</span>
+          <span class="metric-value" id="hud-moves">0</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">TIME</span>
+          <span class="metric-value" id="hud-time">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-hint" class="hud-btn" type="button" title="Show a gentle clue (H)">
+          <span>Hint</span>
+        </button>
+        <button id="btn-hitboxes" class="hud-btn" type="button" aria-pressed="false" title="Toggle collision bounding boxes (B)">
+          <span>Boxes</span>
+        </button>
+        <button id="btn-tracer" class="hud-btn active" type="button" aria-pressed="true" title="Toggle HUD State Tracer (Tab)">
+          <span>Tracer</span>
+        </button>
+        <button id="btn-sound" class="hud-btn active" type="button" aria-pressed="true" title="Toggle sound effects (M)">
+          <span>Audio</span>
+        </button>
+        <button id="btn-reset" class="hud-btn danger" type="button" title="Restart puzzle (R)">
+          <span>Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage: Single-screen Canvas + State Tracer Side Panel -->
+    <main class="stage-grid" id="stage-grid">
+      <section class="canvas-frame" aria-label="Game Viewport">
+        <canvas id="game-canvas" width="960" height="540" tabindex="0"></canvas>
+
+        <!-- Contextual In-World Speech / Feedback Toast -->
+        <div id="speech-toast" class="speech-toast hidden" role="status" aria-live="polite"></div>
+
+        <!-- Title Overlay (live animated attic visible behind) -->
+        <div id="title-overlay" class="overlay-card">
+          <div class="overlay-inner">
+            <div class="overlay-kicker">SINGLE-SCREEN 2D INVENTORY ADVENTURE</div>
+            <h2 class="overlay-title">Clockwork Attic</h2>
+            <p class="overlay-copy">
+              The brass skylight hatch is sealed shut. Gather odd curios around the attic and use them in
+              <strong>unexpected environmental contexts</strong> to restore power and escape.
+            </p>
+            <div class="controls-strip">
+              <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move &amp; Climb</span>
+              <span><kbd>E</kbd> / <kbd>Click</kbd> Interact</span>
+              <span><kbd>1</kbd>–<kbd>6</kbd> Equip Item</span>
+              <span><kbd>B</kbd> Hitboxes</span>
+            </div>
+            <button id="btn-play" class="primary-btn" type="button">Enter the Attic</button>
+          </div>
+        </div>
+
+        <!-- Victory Overlay -->
+        <div id="victory-overlay" class="overlay-card hidden">
+          <div class="overlay-inner victory">
+            <div class="overlay-kicker">SKYLIGHT UNLOCKED</div>
+            <h2 class="overlay-title">You Escaped!</h2>
+            <p class="overlay-copy" id="victory-summary">
+              With a rubber duck, a block of ice, a dinner fork, and a spare copper coin, you outsmarted the Clockwork Attic.
+            </p>
+            <div class="victory-stats">
+              <div class="stat-box">
+                <span class="stat-label">Time</span>
+                <strong id="win-time">00:00</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Actions</span>
+                <strong id="win-moves">0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Hints</span>
+                <strong id="win-hints">0</strong>
+              </div>
+              <div class="stat-box">
+                <span class="stat-label">Solved</span>
+                <strong id="win-solved">4 / 4</strong>
+              </div>
+            </div>
+            <button id="btn-replay" class="primary-btn" type="button">Play Again</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live HUD State Tracing Panel -->
+      <aside id="tracer-panel" class="tracer-panel" aria-label="HUD State Tracer">
+        <div class="tracer-header">
+          <span class="tracer-dot"></span>
+          <span>HUD STATE TRACER</span>
+          <span class="tracer-fps" id="trace-fps">60 FPS</span>
+        </div>
+
+        <div class="tracer-section">
+          <div class="tracer-title">SPRITE &amp; COLLISION</div>
+          <div class="trace-row">
+            <span>POS</span>
+            <code id="trace-pos">(120, 444)</code>
+          </div>
+          <div class="trace-row">
+            <span>ZONE</span>
+            <code id="trace-zone">GROUND_FLOOR</code>
+          </div>
+          <div class="trace-row">
+            <span>STATE</span>
+            <code id="trace-anim">IDLE</code>
+          </div>
+          <div class="trace-row">
+            <span>TARGET</span>
+            <code id="trace-collision">NONE</code>
+          </div>
+          <div class="trace-row">
+            <span>EQUIPPED</span>
+            <code id="trace-equipped">HANDS</code>
+          </div>
+        </div>
+
+        <div class="tracer-section">
+          <div class="tracer-title">WORLD STATE FLAGS</div>
+          <div class="flag-grid" id="trace-flags">
+            <span class="flag-pill" data-flag="steamPlugged">STEAM_PLUGGED</span>
+            <span class="flag-pill" data-flag="waxMelted">WAX_MELTED</span>
+            <span class="flag-pill" data-flag="catAwake">CAT_AWAKE</span>
+            <span class="flag-pill" data-flag="coinFound">COIN_FOUND</span>
+            <span class="flag-pill" data-flag="powerRestored">POWER_ON</span>
+            <span class="flag-pill" data-flag="skylightOpen">SKYLIGHT_OPEN</span>
+          </div>
+        </div>
+
+        <div class="tracer-section trace-log-wrap">
+          <div class="tracer-title">EVENT TRACE</div>
+          <ul id="trace-log" class="trace-log"></ul>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Inventory Bar -->
+    <footer class="inventory-bar" aria-label="Inventory">
+      <div class="inv-label-col">
+        <span class="inv-heading">INVENTORY</span>
+        <span class="inv-hint" id="selected-desc">Click an item or press 1–6 to equip</span>
+      </div>
+      <div id="inventory-slots" class="inventory-slots" role="list">
+        <!-- Populated dynamically by game.js -->
+      </div>
+      <div class="inv-target-col">
+        <span class="inv-heading">CONTEXT</span>
+        <span class="inv-target-name" id="target-hint">Explore the attic</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="sprites.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
