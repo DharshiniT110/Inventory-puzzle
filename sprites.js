@@ -1,0 +1,983 @@
+/**
+ * sprites.js — Procedural 2D sprites, attic backdrop, props & inventory icons
+ * Logical canvas space: 960 x 540
+ */
+(function () {
+  "use strict";
+
+  function roundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /** Draw a small collectible icon for both canvas and inventory slots */
+  function drawItemIcon(ctx, itemId, cx, cy, scale = 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    switch (itemId) {
+      case "duck": {
+        // Rubber duck
+        ctx.fillStyle = "#f7ca3e";
+        ctx.strokeStyle = "#8a620f";
+        ctx.lineWidth = 1.6;
+        // Body
+        ctx.beginPath();
+        ctx.ellipse(-1, 5, 11, 7, -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Wing
+        ctx.fillStyle = "#e6ae1e";
+        ctx.beginPath();
+        ctx.ellipse(-3, 5, 5.5, 3, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        // Head
+        ctx.fillStyle = "#f9d655";
+        ctx.beginPath();
+        ctx.arc(5, -3, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Beak
+        ctx.fillStyle = "#eb7a25";
+        ctx.beginPath();
+        ctx.ellipse(11.5, -2.5, 4, 2.2, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        // Eye
+        ctx.fillStyle = "#1d140a";
+        ctx.beginPath();
+        ctx.arc(6.8, -4.4, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(7.2, -4.9, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+
+      case "ice": {
+        // Translucent Ice Block
+        ctx.fillStyle = "#95e2f7";
+        ctx.strokeStyle = "#3f8fb0";
+        ctx.lineWidth = 1.6;
+        roundedRect(ctx, -10, -9, 20, 19, 4);
+        ctx.fill();
+        ctx.stroke();
+        // Top gleam facet
+        ctx.fillStyle = "#d9f7ff";
+        roundedRect(ctx, -7, -6, 14, 6, 2);
+        ctx.fill();
+        // Diagonal glint
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-6, 5);
+        ctx.lineTo(1, -2);
+        ctx.stroke();
+        break;
+      }
+
+      case "fork": {
+        // Shiny Brass/Silver Dinner Fork
+        ctx.rotate(-0.55);
+        ctx.fillStyle = "#d8e0e6";
+        ctx.strokeStyle = "#56636e";
+        ctx.lineWidth = 1.2;
+        // Handle
+        roundedRect(ctx, -2, -2, 4, 16, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Neck
+        ctx.beginPath();
+        ctx.moveTo(-4, -5);
+        ctx.lineTo(4, -5);
+        ctx.lineTo(2, -1);
+        ctx.lineTo(-2, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Tines
+        for (const tx of [-3.6, -1.2, 1.2, 3.6]) {
+          ctx.fillRect(tx - 0.8, -13, 1.6, 8.5);
+          ctx.strokeRect(tx - 0.8, -13, 1.6, 8.5);
+        }
+        break;
+      }
+
+      case "coin": {
+        // Copper Coin
+        ctx.fillStyle = "#d97a3a";
+        ctx.strokeStyle = "#6e3210";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Inner rim
+        ctx.strokeStyle = "#f7bd83";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
+        ctx.stroke();
+        // Star/bolt emblem
+        ctx.fillStyle = "#ffe0b8";
+        ctx.font = "bold 9px monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("₵", 0, 0.5);
+        break;
+      }
+    }
+
+    ctx.restore();
+  }
+
+  /** Draw the static attic architecture: rafters, wallpaper, floorboards, loft, ladder */
+  function drawAtticBackground(ctx, state, t) {
+    // Deep cozy night roof backdrop
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, 540);
+    wallGrad.addColorStop(0, "#241b16");
+    wallGrad.addColorStop(0.55, "#33261d");
+    wallGrad.addColorStop(1, "#221811");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    // Subtle vertical wallpaper stripes
+    ctx.fillStyle = "rgba(255, 224, 178, 0.025)";
+    for (let x = 24; x < 960; x += 36) {
+      ctx.fillRect(x, 0, 10, 480);
+    }
+
+    // Sloped attic roof beams left & right
+    ctx.fillStyle = "#19120d";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(145, 0);
+    ctx.lineTo(0, 155);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(960, 0);
+    ctx.lineTo(815, 0);
+    ctx.lineTo(960, 155);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm timber ceiling beams
+    ctx.fillStyle = "#4d3523";
+    ctx.fillRect(0, 0, 960, 18);
+    ctx.fillStyle = "#3a2719";
+    ctx.fillRect(140, 0, 18, 480);
+    ctx.fillRect(802, 0, 18, 480);
+
+    // Round moonlit window on far left wall (feeds sun/moonbeam to prism stand)
+    ctx.save();
+    ctx.translate(105, 130);
+    ctx.fillStyle = "#152538";
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.fill();
+    // Glowing moon
+    ctx.fillStyle = "#f9efc4";
+    ctx.beginPath();
+    ctx.arc(-8, -10, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#152538";
+    ctx.beginPath();
+    ctx.arc(0, -14, 14, 0, Math.PI * 2);
+    ctx.fill();
+    // Stars
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(16, -18, 3, 3);
+    ctx.fillRect(22, 8, 2, 2);
+    ctx.fillRect(-26, 16, 2, 2);
+    // Window frame crossbars
+    ctx.strokeStyle = "#5c3f28";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-46, 0);
+    ctx.lineTo(46, 0);
+    ctx.moveTo(0, -46);
+    ctx.lineTo(0, 46);
+    ctx.stroke();
+    ctx.restore();
+
+    // Soft moonlight shaft angling onto the loft Prism Stand
+    const beamAlpha = 0.08 + Math.sin(t * 1.4) * 0.015;
+    const beamGrad = ctx.createLinearGradient(125, 130, 260, 232);
+    beamGrad.addColorStop(0, `rgba(255, 245, 200, ${beamAlpha * 1.8})`);
+    beamGrad.addColorStop(1, "rgba(255, 245, 200, 0.01)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(100, 88);
+    ctx.lineTo(148, 120);
+    ctx.lineTo(295, 245);
+    ctx.lineTo(205, 245);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hanging warm brass lantern center-left
+    const sway = Math.sin(t * 1.1) * 3;
+    ctx.strokeStyle = "#2b1f15";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(475, 18);
+    ctx.lineTo(475 + sway, 62);
+    ctx.stroke();
+    const lampX = 475 + sway;
+    const lampGlow = ctx.createRadialGradient(lampX, 76, 6, lampX, 76, 175);
+    lampGlow.addColorStop(0, "rgba(255, 206, 118, 0.25)");
+    lampGlow.addColorStop(1, "rgba(255, 180, 90, 0)");
+    ctx.fillStyle = lampGlow;
+    ctx.beginPath();
+    ctx.arc(lampX, 76, 175, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#5a4124";
+    ctx.fillRect(lampX - 10, 62, 20, 6);
+    ctx.fillStyle = "#ffdf8c";
+    roundedRect(ctx, lampX - 8, 68, 16, 16, 3);
+    ctx.fill();
+    ctx.fillStyle = "#4b341c";
+    ctx.fillRect(lampX - 12, 84, 24, 5);
+
+    // Decorative background gears behind fuse wall
+    drawGear(ctx, 735, 150, 26, 8, t * (state.flags.powerRestored ? 1.4 : 0), "#4a3828");
+    drawGear(ctx, 772, 184, 18, 6, -t * (state.flags.powerRestored ? 2.0 : 0), "#5b442d");
+
+    // Wooden Ground Floor
+    const floorY = 468;
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, 540);
+    floorGrad.addColorStop(0, "#68472e");
+    floorGrad.addColorStop(0.18, "#523722");
+    floorGrad.addColorStop(1, "#2f1e12");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, 960, 540 - floorY);
+    // Floor plank lines
+    ctx.strokeStyle = "#3a2516";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(960, floorY);
+    for (let x = 0; x < 960; x += 80) {
+      ctx.moveTo(x, floorY);
+      ctx.lineTo(x, 540);
+    }
+    ctx.stroke();
+
+    // Baseboard trim
+    ctx.fillStyle = "#3d291a";
+    ctx.fillRect(0, floorY - 12, 960, 12);
+
+    // Upper Wooden Loft Platform (y = 248, from x=150 to x=840)
+    const loftY = 248;
+    ctx.fillStyle = "rgba(0,0,0,0.32)";
+    ctx.fillRect(150, loftY + 18, 690, 10);
+    ctx.fillStyle = "#6c4a30";
+    roundedRect(ctx, 150, loftY, 690, 22, 4);
+    ctx.fill();
+    ctx.fillStyle = "#8a6242";
+    ctx.fillRect(152, loftY + 2, 686, 4);
+    // Support posts under loft
+    ctx.fillStyle = "#48301e";
+    ctx.fillRect(162, loftY + 22, 16, floorY - (loftY + 22));
+    ctx.fillRect(796, loftY + 22, 16, floorY - (loftY + 22));
+    // Loft railing segments (open around ladder x=585..645)
+    ctx.strokeStyle = "#523823";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    // Left rail
+    ctx.moveTo(156, loftY - 30);
+    ctx.lineTo(575, loftY - 30);
+    // Right rail
+    ctx.moveTo(655, loftY - 30);
+    ctx.lineTo(834, loftY - 30);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let rx = 180; rx < 575; rx += 42) {
+      ctx.beginPath();
+      ctx.moveTo(rx, loftY - 30);
+      ctx.lineTo(rx, loftY);
+      ctx.stroke();
+    }
+    for (let rx = 672; rx < 834; rx += 42) {
+      ctx.beginPath();
+      ctx.moveTo(rx, loftY - 30);
+      ctx.lineTo(rx, loftY);
+      ctx.stroke();
+    }
+
+    // Chalkboard clue note mounted on ground wall
+    ctx.fillStyle = "#523722";
+    roundedRect(ctx, 290, 310, 152, 74, 4);
+    ctx.fill();
+    ctx.fillStyle = "#22332c";
+    ctx.fillRect(297, 317, 138, 60);
+    ctx.fillStyle = "rgba(235, 247, 236, 0.72)";
+    ctx.font = "10px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("ODD NOTES:", 306, 333);
+    ctx.fillText("Quack -> Steam", 306, 347);
+    ctx.fillText("Ice   -> Light", 306, 359);
+    ctx.fillText("Fork  -> Bell | Coin->Fuse", 304, 371);
+
+    // Copper conduit pipe running from Fuse Box to Skylight
+    ctx.strokeStyle = state.flags.powerRestored ? "#69cf7c" : "#6c533c";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(764, 178);
+    ctx.lineTo(764, 118);
+    ctx.lineTo(548, 118);
+    ctx.lineTo(548, 102);
+    ctx.stroke();
+    if (state.flags.powerRestored) {
+      ctx.strokeStyle = "rgba(170, 255, 190, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.lineDashOffset = -t * 48;
+      ctx.beginPath();
+      ctx.moveTo(764, 178);
+      ctx.lineTo(764, 118);
+      ctx.lineTo(548, 118);
+      ctx.lineTo(548, 102);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Wooden Ladder (x=590..640, from loftY to floorY)
+    ctx.fillStyle = "#7a5333";
+    ctx.fillRect(592, loftY - 6, 8, floorY - loftY + 6);
+    ctx.fillRect(634, loftY - 6, 8, floorY - loftY + 6);
+    ctx.fillStyle = "#986a42";
+    for (let ry = loftY + 14; ry < floorY - 6; ry += 26) {
+      ctx.fillRect(592, ry, 50, 6);
+    }
+
+    // Decorative Cozy Armchair on far right ground floor (cat jumps here when woken!)
+    drawArmchair(ctx, 828, 398);
+  }
+
+  function drawGear(ctx, cx, cy, radius, teeth, angle, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < teeth * 2; i++) {
+      const a = (i * Math.PI) / teeth;
+      const r = i % 2 === 0 ? radius : radius * 0.78;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#241b16";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawArmchair(ctx, x, y) {
+    ctx.save();
+    ctx.fillStyle = "#7c3029";
+    roundedRect(ctx, x, y, 76, 62, 10);
+    ctx.fill();
+    ctx.fillStyle = "#963c33";
+    roundedRect(ctx, x + 8, y + 26, 60, 26, 6);
+    ctx.fill();
+    ctx.fillStyle = "#5c221d";
+    ctx.fillRect(x, y + 18, 13, 44);
+    ctx.fillRect(x + 63, y + 18, 13, 44);
+    ctx.fillStyle = "#3a2516";
+    ctx.fillRect(x + 8, y + 60, 8, 10);
+    ctx.fillRect(x + 60, y + 60, 8, 10);
+    ctx.restore();
+  }
+
+  /** Draw all interactive world props and their dynamic puzzle states */
+  function drawProps(ctx, state, t, activeId) {
+    const f = state.flags;
+
+    // 1. Leaky Bucket + Rubber Duck (Ground Left)
+    {
+      const hi = activeId === "bucket";
+      if (hi) drawGlowRect(ctx, 76, 405, 68, 66);
+      ctx.fillStyle = "#5e7487";
+      ctx.strokeStyle = "#2c3945";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(86, 424);
+      ctx.lineTo(132, 424);
+      ctx.lineTo(126, 468);
+      ctx.lineTo(92, 468);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Water rim
+      ctx.fillStyle = "#62b7d9";
+      ctx.beginPath();
+      ctx.ellipse(109, 425, 22, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Rubber duck inside if not yet collected
+      if (!f.duckTaken) {
+        const bob = Math.sin(t * 3.2) * 2.2;
+        drawItemIcon(ctx, "duck", 109, 416 + bob, 0.95);
+      }
+      // Overhead drip pipe
+      ctx.fillStyle = "#6c767f";
+      ctx.fillRect(102, 248, 10, 62);
+      ctx.fillRect(98, 306, 18, 6);
+    }
+
+    // 2. Steam Pipe Valve (Ground Center-Right, near ladder)
+    {
+      const hi = activeId === "steamPipe";
+      if (hi) drawGlowRect(ctx, 672, 376, 76, 94);
+      // Pipe body
+      ctx.fillStyle = "#8a5a3a";
+      ctx.strokeStyle = "#3f2615";
+      ctx.lineWidth = 2;
+      ctx.fillRect(692, 396, 26, 72);
+      ctx.strokeRect(692, 396, 26, 72);
+      // Brass flange & nozzle
+      ctx.fillStyle = "#c9963e";
+      roundedRect(ctx, 684, 386, 42, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Pressure gauge
+      ctx.fillStyle = "#f2ead7";
+      ctx.beginPath();
+      ctx.arc(705, 434, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const needle = f.steamPlugged ? -0.4 : Math.sin(t * 14) * 0.3 + 0.9;
+      ctx.strokeStyle = f.steamPlugged ? "#379c4c" : "#c7382b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(705, 434);
+      ctx.lineTo(705 + Math.cos(needle) * 8, 434 - Math.sin(needle) * 8);
+      ctx.stroke();
+      // If plugged, show the Rubber Duck jammed on top!
+      if (f.steamPlugged) {
+        const squish = 1 + Math.sin(t * 8) * 0.04;
+        ctx.save();
+        ctx.translate(705, 376);
+        ctx.scale(squish, 1 / squish);
+        drawItemIcon(ctx, "duck", 0, 0, 1.05);
+        ctx.restore();
+      }
+    }
+
+    // 3. Cold Crate + Ice Block (Ground Left-Center)
+    {
+      const hi = activeId === "coldCrate";
+      if (hi) drawGlowRect(ctx, 198, 412, 82, 58);
+      // Frosty metal cooler crate
+      ctx.fillStyle = "#5c8ba1";
+      ctx.strokeStyle = "#2b4754";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 204, 422, 70, 46, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Lid propped open
+      ctx.fillStyle = "#7cb0c7";
+      roundedRect(ctx, 202, 414, 74, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Ice cube inside if not taken
+      if (!f.iceTaken) {
+        drawItemIcon(ctx, "ice", 239, 416 + Math.sin(t * 2.4) * 1.5, 0.95);
+      }
+      // Subtle frost tag
+      ctx.fillStyle = "#dff7ff";
+      ctx.font = "bold 9px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("COLD", 239, 450);
+    }
+
+    // 4. Braided Rug & Floor Hatch (Ground Center)
+    {
+      const hi = activeId === "cat" || activeId === "floorHatch";
+      if (hi && !f.catAwake) drawGlowRect(ctx, 336, 422, 118, 48);
+      if (hi && f.catAwake && !f.coinTaken) drawGlowRect(ctx, 344, 434, 96, 36);
+
+      // Floor hatch under the rug (visible once cat moves!)
+      if (f.catAwake) {
+        ctx.fillStyle = "#332215";
+        ctx.strokeStyle = "#916d47";
+        ctx.lineWidth = 2;
+        roundedRect(ctx, 362, 448, 62, 20, 3);
+        ctx.fill();
+        ctx.stroke();
+        if (!f.coinTaken) {
+          const glint = 0.8 + Math.sin(t * 5) * 0.2;
+          drawItemIcon(ctx, "coin", 393, 448, 0.85 * glint);
+        }
+        // Rolled-up rug pushed aside
+        ctx.fillStyle = "#9e3f35";
+        roundedRect(ctx, 428, 448, 34, 18, 8);
+        ctx.fill();
+      } else {
+        // Flat braided rug
+        ctx.fillStyle = "#9e3f35";
+        ctx.beginPath();
+        ctx.ellipse(394, 463, 58, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#d99d59";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(394, 463, 42, 6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Sleeping Cat (on rug initially, leaps to armchair when awake!)
+      if (!f.catAwake) {
+        drawCat(ctx, 394, 446, true, t);
+      } else {
+        drawCat(ctx, 866, 416, false, t);
+      }
+    }
+
+    // 5. Crystal Chime Bell (Ground Center-Right hanging above rug)
+    {
+      const hi = activeId === "chimeBell";
+      if (hi) drawGlowRect(ctx, 488, 316, 68, 92);
+      // Brass stand rod
+      ctx.fillStyle = "#7a5733";
+      ctx.fillRect(519, 270, 6, 56);
+      const sway = f.catAwake ? Math.sin(t * 9) * 0.14 : Math.sin(t * 1.3) * 0.02;
+      ctx.save();
+      ctx.translate(522, 326);
+      ctx.rotate(sway);
+      // Glowing bell dome
+      ctx.fillStyle = f.catAwake ? "#ffe37a" : "#e3ba56";
+      ctx.strokeStyle = "#87611c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 12, 19, Math.PI, 0);
+      ctx.lineTo(24, 42);
+      ctx.lineTo(-24, 42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Clapper
+      ctx.fillStyle = "#6e4b16";
+      ctx.beginPath();
+      ctx.arc(0, 44, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (f.catAwake) {
+        ctx.strokeStyle = `rgba(255, 232, 130, ${0.4 + Math.sin(t * 6) * 0.25})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(522, 360, 30 + ((t * 36) % 24), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 6. Sunbeam Prism Stand (Upper Loft Left)
+    {
+      const hi = activeId === "prismStand";
+      if (hi) drawGlowRect(ctx, 214, 178, 70, 70);
+      // Pedestal
+      ctx.fillStyle = "#6d5948";
+      ctx.strokeStyle = "#362a20";
+      ctx.lineWidth = 2;
+      ctx.fillRect(237, 206, 24, 42);
+      ctx.strokeRect(237, 206, 24, 42);
+      ctx.fillStyle = "#917962";
+      roundedRect(ctx, 224, 198, 50, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+      // Ice Block placed on stand acts as lens!
+      if (f.waxMelted) {
+        drawItemIcon(ctx, "ice", 249, 184, 0.95);
+        // Focused glowing refraction beam hitting the Waxed Box!
+        ctx.save();
+        ctx.strokeStyle = "rgba(130, 245, 255, 0.9)";
+        ctx.lineWidth = 6 + Math.sin(t * 10) * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(260, 184);
+        ctx.lineTo(395, 214);
+        ctx.stroke();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(260, 184);
+        ctx.lineTo(395, 214);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        // Subtle dashed focus outline showing something clear fits here
+        ctx.strokeStyle = f.steamPlugged ? "rgba(150, 232, 255, 0.65)" : "rgba(200, 180, 150, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(238, 174, 22, 22);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // 7. Wax-Sealed Music Box (Upper Loft Center-Left)
+    {
+      const hi = activeId === "waxBox";
+      if (hi) drawGlowRect(ctx, 376, 194, 72, 54);
+      ctx.fillStyle = "#7b4628";
+      ctx.strokeStyle = "#3b1e0e";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 384, 212, 56, 36, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Lid
+      if (!f.waxMelted) {
+        ctx.fillStyle = "#965834";
+        roundedRect(ctx, 382, 204, 60, 12, 3);
+        ctx.fill();
+        ctx.stroke();
+        // Big red wax seal
+        ctx.fillStyle = "#c7352c";
+        ctx.beginPath();
+        ctx.arc(412, 216, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f27970";
+        ctx.beginPath();
+        ctx.arc(410, 214, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Melted open lid & puddle
+        ctx.fillStyle = "#965834";
+        roundedRect(ctx, 380, 188, 60, 11, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#b82e25";
+        ctx.beginPath();
+        ctx.ellipse(412, 247, 26, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Reveal shiny Dinner Fork if not taken yet!
+        if (!f.forkTaken) {
+          drawItemIcon(ctx, "fork", 412, 196 + Math.sin(t * 3) * 2, 1.0);
+        }
+      }
+    }
+
+    // 8. Blown Fuse Box (Upper Loft Right)
+    {
+      const hi = activeId === "fuseBox";
+      if (hi) drawGlowRect(ctx, 730, 152, 62, 86);
+      ctx.fillStyle = "#4d565e";
+      ctx.strokeStyle = "#202529";
+      ctx.lineWidth = 2;
+      roundedRect(ctx, 736, 160, 50, 70, 5);
+      ctx.fill();
+      ctx.stroke();
+      // Inner cavity
+      ctx.fillStyle = "#1d2226";
+      ctx.fillRect(744, 170, 34, 48);
+      // Contacts
+      ctx.fillStyle = "#b88948";
+      ctx.fillRect(747, 188, 6, 12);
+      ctx.fillRect(769, 188, 6, 12);
+      // Status LED
+      ctx.fillStyle = f.powerRestored ? "#69cf7c" : "#df5244";
+      ctx.beginPath();
+      ctx.arc(761, 165, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      if (f.powerRestored) {
+        drawItemIcon(ctx, "coin", 761, 194, 0.85);
+      } else {
+        // Blown gap spark line
+        ctx.strokeStyle = "rgba(255, 190, 90, 0.65)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(753, 194);
+        ctx.lineTo(758, 191);
+        ctx.lineTo(763, 197);
+        ctx.stroke();
+      }
+    }
+
+    // 9. Vault Skylight Door (Upper Loft Center — Final Escape!)
+    {
+      const hi = activeId === "skylight";
+      if (hi) drawGlowRect(ctx, 492, 60, 112, 110);
+      // Frame
+      ctx.fillStyle = "#4a331f";
+      ctx.strokeStyle = "#24160b";
+      ctx.lineWidth = 3;
+      roundedRect(ctx, 498, 66, 100, 98, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      if (f.skylightOpen) {
+        // Starry freedom sky!
+        const sky = ctx.createLinearGradient(0, 74, 0, 156);
+        sky.addColorStop(0, "#102847");
+        sky.addColorStop(1, "#2a5d8a");
+        ctx.fillStyle = sky;
+        roundedRect(ctx, 508, 76, 80, 78, 5);
+        ctx.fill();
+        ctx.fillStyle = "#fff9cc";
+        ctx.beginPath();
+        ctx.arc(536, 100, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(566, 92, 3, 3);
+        ctx.fillRect(558, 118, 2, 2);
+        ctx.fillRect(524, 130, 2, 2);
+        // Escape beacon arrow
+        ctx.fillStyle = "#f7d46c";
+        ctx.font = "bold 11px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ESCAPE ▲", 548, 146 + Math.sin(t * 5) * 2);
+      } else {
+        // Sealed brass hatch
+        ctx.fillStyle = "#6e4e2a";
+        roundedRect(ctx, 508, 76, 80, 78, 5);
+        ctx.fill();
+        ctx.strokeStyle = "#b88a3d";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(516, 84, 64, 62);
+        // Wheel lock
+        ctx.strokeStyle = "#d9a94c";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(548, 115, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(532, 115);
+        ctx.lineTo(564, 115);
+        ctx.moveTo(548, 99);
+        ctx.lineTo(548, 131);
+        ctx.stroke();
+      }
+    }
+
+    // Thick Steam Cloud blocking upper loft left path until duck plugs the Steam Pipe!
+    if (!f.steamPlugged) {
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const px = 278 + Math.sin(t * 1.4 + i * 1.3) * 18 + i * 14;
+        const py = 200 + Math.cos(t * 1.7 + i) * 12;
+        const r = 34 + (i % 3) * 8;
+        const g = ctx.createRadialGradient(px, py, 6, px, py, r);
+        g.addColorStop(0, "rgba(235, 240, 244, 0.72)");
+        g.addColorStop(1, "rgba(220, 228, 234, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(40, 48, 56, 0.72)";
+      ctx.font = "bold 10px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("THICK STEAM", 322, 203);
+      ctx.restore();
+    }
+  }
+
+  function drawCat(ctx, cx, cy, sleeping, t) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Tail
+    ctx.strokeStyle = "#d98236";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(16, 4);
+    ctx.quadraticCurveTo(28, 2 + Math.sin(t * (sleeping ? 1.5 : 4.5)) * 5, 24, -10);
+    ctx.stroke();
+    // Body
+    ctx.fillStyle = "#e38d40";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Stripes
+    ctx.fillStyle = "#a8561e";
+    ctx.fillRect(-6, -8, 4, 8);
+    ctx.fillRect(2, -9, 4, 9);
+    // Head
+    ctx.fillStyle = "#e8974d";
+    ctx.beginPath();
+    ctx.arc(-13, -4, 10, 0, Math.PI * 2);
+    ctx.fill();
+    // Ears
+    ctx.beginPath();
+    ctx.moveTo(-21, -10);
+    ctx.lineTo(-18, -20);
+    ctx.lineTo(-13, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-12, -12);
+    ctx.lineTo(-7, -20);
+    ctx.lineTo(-5, -10);
+    ctx.closePath();
+    ctx.fill();
+    // Eyes
+    ctx.strokeStyle = "#26170c";
+    ctx.lineWidth = 1.6;
+    if (sleeping) {
+      ctx.beginPath();
+      ctx.moveTo(-18, -4);
+      ctx.lineTo(-14, -4);
+      ctx.moveTo(-11, -4);
+      ctx.lineTo(-7, -4);
+      ctx.stroke();
+      // Floating Zzz
+      const zy = -24 - ((t * 14) % 20);
+      ctx.fillStyle = `rgba(255, 242, 200, ${0.9 - ((t * 14) % 20) / 22})`;
+      ctx.font = "bold 11px monospace";
+      ctx.fillText("Z", -8 + Math.sin(t * 2) * 3, zy);
+    } else {
+      ctx.fillStyle = "#2b4f2b";
+      ctx.beginPath();
+      ctx.arc(-16, -5, 2, 0, Math.PI * 2);
+      ctx.arc(-9, -5, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawGlowRect(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(87, 199, 182, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    roundedRect(ctx, x, y, w, h, 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  /** Draw the player adventurer sprite */
+  function drawPlayer(ctx, p, selectedItem, t) {
+    ctx.save();
+    ctx.translate(p.x + p.w / 2, p.y + p.h);
+
+    // Contact shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const walking = Math.abs(p.vx) > 8 && p.zone !== "LADDER";
+    const climbing = p.zone === "LADDER" && Math.abs(p.vy) > 6;
+    const bob = walking ? Math.abs(Math.sin(t * 12)) * 3.5 : Math.sin(t * 2.8) * 1.2;
+    const legSwing = walking ? Math.sin(t * 12) * 6 : climbing ? Math.sin(t * 10) * 5 : 0;
+
+    ctx.scale(p.facing, 1);
+
+    // Legs
+    ctx.fillStyle = "#3c322b";
+    ctx.fillRect(-7 + legSwing * 0.6, -15, 6, 15);
+    ctx.fillRect(1 - legSwing * 0.6, -15, 6, 15);
+
+    // Boots
+    ctx.fillStyle = "#221912";
+    ctx.fillRect(-8 + legSwing * 0.6, -5, 8, 5);
+    ctx.fillRect(1 - legSwing * 0.6, -5, 8, 5);
+
+    // Coat / Torso
+    ctx.fillStyle = "#3a7d7c";
+    ctx.strokeStyle = "#193838";
+    ctx.lineWidth = 1.6;
+    roundedRect(ctx, -11, -39 - bob, 22, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Trailing warm scarf
+    ctx.fillStyle = "#e06c44";
+    ctx.fillRect(-10, -39 - bob, 20, 6);
+    ctx.beginPath();
+    ctx.moveTo(-9, -35 - bob);
+    ctx.quadraticCurveTo(-18 - (walking ? 5 : 0), -28 - bob, -20 - Math.sin(t * 8) * 2, -21 - bob);
+    ctx.lineTo(-14, -22 - bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#f2cfb0";
+    ctx.strokeStyle = "#6e4d33";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(0, -49 - bob, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eyes
+    ctx.fillStyle = "#261a10";
+    ctx.beginPath();
+    ctx.arc(4, -50 - bob, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Adventurer Hat / Brass Cap
+    ctx.fillStyle = "#5c3f26";
+    ctx.beginPath();
+    ctx.ellipse(0, -57 - bob, 14, 4.5, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, -58 - bob, 10, Math.PI, 0);
+    ctx.fill();
+    // Little glowing cap lamp
+    ctx.fillStyle = "#ffe58f";
+    ctx.beginPath();
+    ctx.arc(8, -60 - bob, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Equipped item held in hand
+    if (selectedItem) {
+      ctx.save();
+      ctx.scale(p.facing, 1);
+      drawItemIcon(ctx, selectedItem, p.facing * 20, -28 - bob, 0.72);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /** Draw prompt badge above active hotspot */
+  function drawHotspotBadge(ctx, h, selectedItem, canUseMatch) {
+    const cx = h.x + h.w / 2;
+    const cy = h.y - 12;
+    const label = selectedItem && canUseMatch ? `[E] Use ${selectedItem.toUpperCase()}` : `[E] ${h.label}`;
+    ctx.save();
+    ctx.font = "bold 11px monospace";
+    const tw = ctx.measureText(label).width + 18;
+    const bx = Math.max(8, Math.min(960 - tw - 8, cx - tw / 2));
+    const by = Math.max(10, cy - 22);
+    ctx.fillStyle = canUseMatch ? "rgba(22, 58, 52, 0.94)" : "rgba(22, 16, 12, 0.9)";
+    ctx.strokeStyle = canUseMatch ? "#57c7b6" : "#f0b84c";
+    ctx.lineWidth = 1.5;
+    roundedRect(ctx, bx, by, tw, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f4ead8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, bx + tw / 2, by + 11.5);
+    ctx.restore();
+  }
+
+  window.AtticSprites = {
+    drawItemIcon,
+    drawAtticBackground,
+    drawProps,
+    drawPlayer,
+    drawHotspotBadge,
+  };
+})();
