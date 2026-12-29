@@ -173,12 +173,47 @@
     ctx.closePath();
     ctx.fill();
 
-    // Warm timber ceiling beams
+    // Solid outer stone & timber boundary walls (left x=0..28, right x=932..960)
+    drawBoundaryWall(ctx, 0, 28, 468, "left");
+    drawBoundaryWall(ctx, 932, 28, 468, "right");
+
+    // Corner cobwebs for attic adventure atmosphere
+    drawCobweb(ctx, 28, 128, 48, 1);
+    drawCobweb(ctx, 932, 128, 48, -1);
+
+    // Hanging adventure pennant bunting across ceiling
+    drawBunting(ctx, 162, 798, 22, t);
+
+    // Warm timber ceiling beams & diagonal braces
     ctx.fillStyle = "#4d3523";
     ctx.fillRect(0, 0, 960, 18);
     ctx.fillStyle = "#3a2719";
     ctx.fillRect(140, 0, 18, 480);
     ctx.fillRect(802, 0, 18, 480);
+    // Diagonal timber braces at upper rafters
+    ctx.strokeStyle = "#4d3523";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(149, 76);
+    ctx.lineTo(212, 18);
+    ctx.moveTo(811, 76);
+    ctx.lineTo(748, 18);
+    ctx.stroke();
+
+    // Flickering warm wall sconces on ground floor
+    drawWallSconce(ctx, 64, 326, t);
+    drawWallSconce(ctx, 888, 326, t + 1.3);
+
+    // Cozy adventure bookshelf with scrolls, books & potion flask (ground wall left-center)
+    drawBookshelf(ctx, 178, 304);
+
+    // Decorative background crates & coiled rope (ground right & loft far right)
+    drawCrate(ctx, 742, 434, 34, 34);
+    drawCrate(ctx, 774, 444, 24, 24);
+    drawCoiledRope(ctx, 668, 463);
+
+    // Brass Telescope on tripod by the moonlit loft window
+    drawTelescope(ctx, 170, 220);
 
     // Round moonlit window on far left wall (feeds sun/moonbeam to prism stand)
     ctx.save();
@@ -407,6 +442,201 @@
     ctx.fillStyle = "#3a2516";
     ctx.fillRect(x + 8, y + 60, 8, 10);
     ctx.fillRect(x + 60, y + 60, 8, 10);
+    ctx.restore();
+  }
+
+  /** Solid stone-and-timber boundary walls framing playable X limits */
+  function drawBoundaryWall(ctx, x, w, h, side) {
+    ctx.save();
+    ctx.fillStyle = "#2b211b";
+    ctx.fillRect(x, 0, w, h);
+    // Masonry brick courses
+    ctx.strokeStyle = "#19120e";
+    ctx.lineWidth = 1.5;
+    for (let by = 0; by < h; by += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, by);
+      ctx.lineTo(x + w, by);
+      ctx.stroke();
+      ctx.fillStyle = (by / 28) % 2 === 0 ? "rgba(255,230,190,0.045)" : "rgba(0,0,0,0.12)";
+      ctx.fillRect(x + 2, by + 2, w - 4, 24);
+    }
+    // Inner timber trim & brass rivets marking the player boundary
+    const trimX = side === "left" ? x + w - 6 : x;
+    ctx.fillStyle = "#5a3d27";
+    ctx.fillRect(trimX, 0, 6, h);
+    ctx.fillStyle = "#b88948";
+    for (let ry = 42; ry < h; ry += 72) {
+      ctx.beginPath();
+      ctx.arc(trimX + 3, ry, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCobweb(ctx, cx, cy, size, dir) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(dir, 1);
+    ctx.strokeStyle = "rgba(220, 214, 200, 0.22)";
+    ctx.lineWidth = 1;
+    const rays = 4;
+    for (let i = 0; i <= rays; i++) {
+      const a = (i / rays) * (Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * size, Math.sin(a) * size);
+      ctx.stroke();
+    }
+    for (let r = size * 0.35; r <= size; r += size * 0.3) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBunting(ctx, x1, x2, y, t) {
+    const colors = ["#c75b3f", "#d9a23b", "#4f8f88", "#9e4a52"];
+    ctx.save();
+    ctx.strokeStyle = "rgba(180, 148, 108, 0.5)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y);
+    ctx.quadraticCurveTo((x1 + x2) / 2, y + 26 + Math.sin(t * 0.9) * 2, x2, y);
+    ctx.stroke();
+    const count = 12;
+    for (let i = 1; i < count; i++) {
+      const u = i / count;
+      const px = x1 + (x2 - x1) * u;
+      const py = y + 4 * u * (1 - u) * (26 + Math.sin(t * 0.9) * 2);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.beginPath();
+      ctx.moveTo(px - 10, py);
+      ctx.lineTo(px + 10, py);
+      ctx.lineTo(px, py + 18 + Math.sin(t * 1.6 + i) * 1.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWallSconce(ctx, x, y, t) {
+    const flicker = 0.88 + Math.sin(t * 8.5) * 0.08 + Math.sin(t * 19) * 0.04;
+    const glow = ctx.createRadialGradient(x, y - 4, 2, x, y - 4, 58 * flicker);
+    glow.addColorStop(0, "rgba(255, 198, 98, 0.28)");
+    glow.addColorStop(1, "rgba(255, 150, 50, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y - 4, 58 * flicker, 0, Math.PI * 2);
+    ctx.fill();
+    // Bracket
+    ctx.fillStyle = "#5c432b";
+    ctx.fillRect(x - 4, y + 4, 8, 16);
+    ctx.fillRect(x - 8, y + 2, 16, 4);
+    // Flame
+    ctx.fillStyle = "#ffae38";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4, 4.5 * flicker, 8 * flicker, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff1b5";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 2, 2.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBookshelf(ctx, x, y) {
+    ctx.save();
+    // Frame
+    ctx.fillStyle = "#4d3320";
+    ctx.strokeStyle = "#291a0f";
+    ctx.lineWidth = 2;
+    roundedRect(ctx, x, y, 86, 98, 3);
+    ctx.fill();
+    ctx.stroke();
+    // Inner dark recesses
+    ctx.fillStyle = "#21160e";
+    ctx.fillRect(x + 6, y + 8, 74, 24);
+    ctx.fillRect(x + 6, y + 38, 74, 24);
+    ctx.fillRect(x + 6, y + 68, 74, 24);
+    // Row 1: colorful books
+    const bColors = ["#a84032", "#3f7d7a", "#c99238", "#5b6ea6", "#784c75", "#4c8a52"];
+    let bx = x + 10;
+    bColors.forEach((c, i) => {
+      const bw = 9 + (i % 2) * 2;
+      const bh = 16 + (i % 3) * 2;
+      ctx.fillStyle = c;
+      ctx.fillRect(bx, y + 32 - bh, bw, bh);
+      bx += bw + 1.5;
+    });
+    // Row 2: glowing potion flask & rolled scroll
+    ctx.fillStyle = "#57c7b6";
+    ctx.beginPath();
+    ctx.arc(x + 24, y + 54, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x + 21, y + 43, 6, 7);
+    ctx.fillStyle = "#e8d3ab";
+    roundedRect(ctx, x + 44, y + 49, 28, 10, 3);
+    ctx.fill();
+    // Row 3: leather tomes stacked flat
+    ctx.fillStyle = "#7a3b2e";
+    ctx.fillRect(x + 12, y + 82, 34, 8);
+    ctx.fillStyle = "#4d5e3c";
+    ctx.fillRect(x + 16, y + 74, 28, 8);
+    ctx.fillStyle = "#b88948";
+    ctx.fillRect(x + 56, y + 72, 16, 18);
+    ctx.restore();
+  }
+
+  function drawCrate(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.fillStyle = "#6e4b2e";
+    ctx.strokeStyle = "#332011";
+    ctx.lineWidth = 2;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = "#4d331d";
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 3);
+    ctx.lineTo(x + w - 3, y + h - 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCoiledRope(ctx, cx, cy) {
+    ctx.save();
+    ctx.strokeStyle = "#b8905e";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - i * 4, 15 - i * 2, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawTelescope(ctx, x, y) {
+    ctx.save();
+    // Tripod legs
+    ctx.strokeStyle = "#4f341e";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 10, 248);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 10, 248);
+    ctx.stroke();
+    // Brass tube angled up-left toward moonlit window
+    ctx.translate(x, y);
+    ctx.rotate(-0.48);
+    ctx.fillStyle = "#c9963e";
+    ctx.strokeStyle = "#5c3f14";
+    ctx.lineWidth = 1.5;
+    roundedRect(ctx, -20, -5, 36, 10, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e6be6c";
+    ctx.fillRect(-24, -6, 8, 12);
     ctx.restore();
   }
 
