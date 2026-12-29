@@ -1109,8 +1109,44 @@
     const climbing = p.zone === "LADDER" && Math.abs(p.vy) > 6;
     const bob = walking ? Math.abs(Math.sin(t * 12)) * 3.5 : Math.sin(t * 2.8) * 1.2;
     const legSwing = walking ? Math.sin(t * 12) * 6 : climbing ? Math.sin(t * 10) * 5 : 0;
+    const armSwing = walking ? -Math.sin(t * 12) * 7 : climbing ? -Math.sin(t * 10) * 6 : 0;
+    const lean = walking ? 0.06 : 0;
+
+    // Boundary bump glow when pressed against a wall or loft edge
+    if (p.wallHit) {
+      const sideX = p.wallHit === "LEFT" ? -16 : 16;
+      const g = ctx.createRadialGradient(sideX, -28, 2, sideX, -28, 22);
+      g.addColorStop(0, "rgba(240, 184, 76, 0.55)");
+      g.addColorStop(1, "rgba(240, 184, 76, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(sideX, -28, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.scale(p.facing, 1);
+    ctx.rotate(lean);
+
+    // Subtle forward lantern cap light cone
+    const cone = ctx.createRadialGradient(12, -58 - bob, 2, 42, -54 - bob, 46);
+    cone.addColorStop(0, "rgba(255, 232, 150, 0.24)");
+    cone.addColorStop(1, "rgba(255, 220, 130, 0)");
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(8, -60 - bob);
+    ctx.lineTo(74, -76 - bob);
+    ctx.lineTo(74, -26 - bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // Back arm
+    ctx.fillStyle = "#2b6160";
+    ctx.save();
+    ctx.translate(-3, -33 - bob);
+    ctx.rotate((climbing ? -0.9 : 0) + armSwing * 0.06);
+    roundedRect(ctx, -3, 0, 6, 15, 3);
+    ctx.fill();
+    ctx.restore();
 
     // Legs
     ctx.fillStyle = "#3c322b";
@@ -1129,6 +1165,24 @@
     roundedRect(ctx, -11, -39 - bob, 22, 26, 6);
     ctx.fill();
     ctx.stroke();
+
+    // Leather belt & brass buckle
+    ctx.fillStyle = "#4d311a";
+    ctx.fillRect(-11, -21 - bob, 22, 4);
+    ctx.fillStyle = "#e3b44c";
+    ctx.fillRect(1, -22 - bob, 5, 6);
+
+    // Front arm
+    ctx.fillStyle = "#3a7d7c";
+    ctx.strokeStyle = "#193838";
+    ctx.lineWidth = 1.2;
+    ctx.save();
+    ctx.translate(4, -33 - bob);
+    ctx.rotate((climbing ? -0.9 : 0) - armSwing * 0.06);
+    roundedRect(ctx, -3, 0, 6, 15, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
 
     // Trailing warm scarf
     ctx.fillStyle = "#e06c44";
