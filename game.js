@@ -852,13 +852,36 @@
       p.x += p.vx * dt;
     }
 
-    // Clamp to room / loft solid colliders
+    // Clamp to room / loft solid colliders & report boundary hits
+    const prevWallHit = p.wallHit || null;
+    p.wallHit = null;
     if (p.zone === "UPPER_LOFT") {
-      p.x = Math.max(158, Math.min(832 - p.w, p.x));
+      const minX = 158;
+      const maxX = 832 - p.w;
+      if (p.x <= minX) {
+        p.x = minX;
+        if (moveX < 0) p.wallHit = "LEFT";
+      } else if (p.x >= maxX) {
+        p.x = maxX;
+        if (moveX > 0) p.wallHit = "RIGHT";
+      }
       p.y = LOFT_Y - p.h;
     } else if (p.zone === "GROUND_FLOOR") {
-      p.x = Math.max(32, Math.min(928 - p.w, p.x));
+      const minX = 32;
+      const maxX = 928 - p.w;
+      if (p.x <= minX) {
+        p.x = minX;
+        if (moveX < 0) p.wallHit = "LEFT";
+      } else if (p.x >= maxX) {
+        p.x = maxX;
+        if (moveX > 0) p.wallHit = "RIGHT";
+      }
       p.y = GROUND_Y - p.h;
+    }
+    if (p.wallHit && p.wallHit !== prevWallHit) {
+      const edgeName = p.zone === "UPPER_LOFT" ? `LOFT_${p.wallHit}_EDGE` : `${p.wallHit}_WALL`;
+      logTrace(`BOUNDARY -> ${edgeName}`, "info");
+      spawnBurst(p.wallHit === "LEFT" ? p.x : p.x + p.w, p.y + p.h - 10, "#e8c484", 5, 45);
     }
 
     // Animation state label for HUD tracer
