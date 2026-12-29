@@ -18,6 +18,10 @@
 - Implement responsive keyboard movement (`WASD` / `Arrow Keys`) and ladder climbing (`W/S` or `ArrowUp/ArrowDown`).
 - Strictly clamp player position inside the ground floor walls (`x: 32..928`) and upper loft edges (`x: 158..832`) with visual wall-bump glow, dust puff, and HUD tracer boundary logging.
 
-## Phase 4 — UX, Testing & Release
+## Phase 4 — Player Animation (Completed)
+- Added full procedural animation state machine: `IDLE` (breathing + periodic eye blink), `WALK` (swaying arms/legs, forward lean, scarf flutter, footstep dust puffs), `CLIMB` (alternating high-reach rhythm + torso sway), `HOLD`, `INTERACT` (0.38s reach & sparkle ring), and `VICTORY` (celebratory jump & raised arms).
+- Synced every animation state live with the **HUD State Tracer**.
+
+## Phase 5 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
