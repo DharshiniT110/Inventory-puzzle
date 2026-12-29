@@ -32,6 +32,14 @@
 - Supports **select** (`1`–`9` or click slot), **deselect to empty hands** (click active slot again, `Esc` / `0`, or the `Hands` button), and **switch/cycle** (`Q` / `[` / `]`, or mouse wheel over the canvas/bar).
 - Live **HUD State Tracer** displays the equipped slot number and item ID (e.g., `[2] DUCK`).
 
-## Phase 7 — UX, Testing & Release
+## Phase 7 — Environmental Interaction (Completed)
+- Added four interactive environmental systems tied to the Phase 5 collectibles:
+  - **Locked Door (`lockedDoor`):** Unlocked with the **Brass Key** (`DOOR_OPEN`).
+  - **Broken Machine (`brokenMachine`):** Repaired with **Clockwork Gear** + **Old Battery** (`MACHINE_FIXED`).
+  - **Blocked Passage (`blockedPassage`):** Cleared by hauling with **Climbing Rope** (`PASSAGE_OPEN`).
+  - **Wall Switch (`wallSwitch`):** Toggled with `E` / Click or flipped by tossing the **Smooth Stone**, lighting up overhead attic string bulbs (`SWITCH_ON`).
+- Added live `DOOR_OPEN`, `MACHINE_FIXED`, `PASSAGE_OPEN`, and `SWITCH_ON` flag pills in the **HUD State Tracer**.
+
+## Phase 8 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
