@@ -40,6 +40,12 @@
   - **Wall Switch (`wallSwitch`):** Toggled with `E` / Click or flipped by tossing the **Smooth Stone**, lighting up overhead attic string bulbs (`SWITCH_ON`).
 - Added live `DOOR_OPEN`, `MACHINE_FIXED`, `PASSAGE_OPEN`, and `SWITCH_ON` flag pills in the **HUD State Tracer**.
 
-## Phase 8 — UX, Testing & Release
+## Phase 8 — Core Inventory Puzzle Mechanic (Completed)
+- Enabled **distant rope-pull interaction**: equip the **Climbing Rope** and click the **Wall Switch** from anywhere in the attic to fire an animated rope-lasso arc and yank the lever ON/OFF (`ROPE_PULL -> wallSwitch`).
+- Kept the **Climbing Rope** reusable after clearing the **Blocked Passage** so players can enjoy both creative uses with zero soft-locks.
+- Verified **Old Battery** + **Clockwork Gear** activation on the **Broken Machine** (`MACHINE_FIXED`).
+- Unified HUD puzzle progress tracking to **`8 / 8`** (4 core escape puzzles + 4 environmental interactions).
+
+## Phase 9 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
 - Keyboard/mouse accessibility review and GitHub Pages deployment.
