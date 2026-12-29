@@ -13,9 +13,10 @@
 - Enhance floor platforms, wooden loft railings, ladder, and solid stone/timber boundary walls with brass rivets marking playable player limits.
 - Add environmental storytelling objects: adventure bookshelf with potions & scrolls, stacked wooden crates, coiled rope, armchair, and brass telescope.
 
-## Phase 3 — Visual Polish & Animation
-- Refine procedural sprites, lighting shafts, idle animations, and transition particles.
-- Optionally swap in custom PNG sprite sheets in `assets/sprites/`.
+## Phase 3 — Player Creation & Boundary Enforcement (Completed)
+- Render procedural animated 2D adventurer sprite with idle breathing, walking leg/arm swings, movement lean, trailing scarf, leather belt, and glowing brass cap lamp cone.
+- Implement responsive keyboard movement (`WASD` / `Arrow Keys`) and ladder climbing (`W/S` or `ArrowUp/ArrowDown`).
+- Strictly clamp player position inside the ground floor walls (`x: 32..928`) and upper loft edges (`x: 158..832`) with visual wall-bump glow, dust puff, and HUD tracer boundary logging.
 
 ## Phase 4 — UX, Testing & Release
 - Cross-browser layout checks (desktop and narrow viewports).
